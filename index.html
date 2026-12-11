@@ -94,7 +94,9 @@
   /* Mobile Tabs (hidden on Desktop) */
   .mobile-tabs {
     display: grid; grid-template-columns: repeat(4, 1fr);
-    gap: 6px; margin-bottom: 14px;
+    gap: 6px; margin: -6px 0 10px; padding: 8px 0 8px;
+    position: sticky; top: var(--topbar-h, 62px); z-index: 95;
+    background: var(--bg); border-bottom: 1px solid var(--border);
   }
   .tab-btn {
     appearance: none; border: 1px solid var(--border);
@@ -106,6 +108,7 @@
   .tab-btn.active { background: var(--accent); color: var(--accent-text); border-color: var(--accent); }
 
   /* Cards */
+  textarea { resize: none !important; }
   .card {
     background: var(--surface); border: 1px solid var(--border);
     border-radius: var(--radius); padding: 16px; margin-bottom: 14px;
@@ -416,7 +419,7 @@
       더 좋은 다이어리를 만들기 위해 여러분의 솔직한 목소리를 듣고 있어요.<br>
       남겨주신 아이디어는 다음 업데이트에 적극 반영할게요!
     </p>
-    <textarea id="feedbackText" placeholder="예: 이런 기능이 추가되면 좋겠어요 / 이 부분이 조금 불편해요..." style="min-height:100px; margin-bottom:10px;"></textarea>
+    <textarea id="feedbackText" placeholder="예: 이 기능 너무 좋아요! / 이런 기능이 추가되면 좋겠어요 / 이 부분이 조금 불편해요..." style="min-height:100px; margin-bottom:10px;"></textarea>
     <div id="feedbackMsg" style="font-size:12px; color:var(--orange); font-weight:700; min-height:18px; margin-bottom:8px;"></div>
     <div style="display:flex; justify-content:flex-end; gap:8px;">
       <button class="btn" id="cancelFeedbackBtn">닫기</button>
@@ -525,8 +528,20 @@ function handleMobileTab(tabName) {
     pW.style.display = "block";
   }
 }
-document.querySelectorAll(".mobile-tabs .tab-btn").forEach(b => b.addEventListener("click", () => handleMobileTab(b.dataset.tab)));
+document.querySelectorAll(".mobile-tabs .tab-btn").forEach(b => b.addEventListener("click", () => {
+  if (b.dataset.tab === "day" && typeof todayStr !== "undefined") {
+    activeDay = todayStr;
+    if (typeof renderAllDay === "function") renderAllDay();
+  }
+  handleMobileTab(b.dataset.tab);
+}));
+function syncTopbarHeight() {
+  const tb = document.querySelector(".top-bar");
+  if (tb) document.documentElement.style.setProperty("--topbar-h", tb.offsetHeight + "px");
+}
+syncTopbarHeight();
 window.addEventListener("resize", () => {
+  syncTopbarHeight();
   const activeBtn = document.querySelector(".mobile-tabs .tab-btn.active");
   handleMobileTab(activeBtn ? activeBtn.dataset.tab : "day");
 });
@@ -586,11 +601,24 @@ function renderTimeline() {
     row.innerHTML = `<div class="hour-label">${label}</div>`;
     const inp = document.createElement("input");
     inp.type = "text"; inp.className = "hour-input";
+    inp.dataset.hour = String(h);
     inp.placeholder = isNow ? "지금 집중하고 있는 일..." : (h === 5 ? "기상 · 모닝 루틴" : "");
     inp.value = data.hours[hh] || "";
     inp.addEventListener("input", () => {
       data.hours[hh] = inp.value;
       safeSet("nb_days_v1", JSON.stringify(daysData));
+    });
+    inp.addEventListener("keydown", (e) => {
+      if (e.isComposing || e.keyCode === 229) return;
+      if (e.key === "Enter" || e.key === "ArrowDown") {
+        e.preventDefault();
+        const next = hl.querySelector(`input[data-hour="${h + 1}"]`);
+        if (next) next.focus();
+      } else if (e.key === "ArrowUp") {
+        e.preventDefault();
+        const prev = hl.querySelector(`input[data-hour="${h - 1}"]`);
+        if (prev) prev.focus();
+      }
     });
     row.appendChild(inp);
     hl.appendChild(row);
@@ -792,6 +820,8 @@ function getDayMemos(ds) {
 }
 function getColorStyle(cid) { return MEMO_COLORS.find(c => c.id === cid) || MEMO_COLORS[0]; }
 
+let lastCalClick = { ds: null, time: 0 };
+
 function renderCalendar() {
   document.getElementById("calTitle").textContent = `${calYear}년 ${calMonth + 1}월`;
   const grid = document.getElementById("calGrid");
@@ -818,7 +848,22 @@ function renderCalendar() {
       notesEl.appendChild(it);
     });
     cell.append(numEl, notesEl);
-    cell.addEventListener("click", () => { selectedDate = ds; renderCalendar(); renderMonthMemoList(); });
+    cell.addEventListener("click", () => {
+      const now = Date.now();
+      if (lastCalClick.ds === ds && now - lastCalClick.time < 420) {
+        lastCalClick = { ds: null, time: 0 };
+        activeDay = ds;
+        ensureDay(activeDay);
+        renderAllDay();
+        handleMobileTab("day");
+        if (window.innerWidth >= 1040) {
+          document.getElementById("panel-day").scrollIntoView({ behavior: "smooth", block: "start" });
+        }
+        return;
+      }
+      lastCalClick = { ds, time: now };
+      selectedDate = ds; renderCalendar(); renderMonthMemoList();
+    });
     grid.appendChild(cell);
   }
   renderMonthMemoList();
@@ -924,11 +969,12 @@ function renderWeek() {
       });
       box.appendChild(swrap);
     }
-    const ta = document.createElement("textarea");
-    ta.style.cssText = "font-size:11.5px; padding:4px 6px; min-height:46px;";
-    ta.placeholder = `${day} 계획...`; ta.value = cur.days[day] || "";
-    ta.addEventListener("input", () => { cur.days[day] = ta.value; safeSet("nb_weeks_v1", JSON.stringify(weeks)); });
-    box.appendChild(ta); grid.appendChild(box);
+    const inp = document.createElement("input");
+    inp.type = "text";
+    inp.style.cssText = "font-size:12px; padding:6px 8px; height:32px;";
+    inp.placeholder = `${day} 계획 한 줄...`; inp.value = (cur.days[day] || "").replace(/\n/g, " ");
+    inp.addEventListener("input", () => { cur.days[day] = inp.value; safeSet("nb_weeks_v1", JSON.stringify(weeks)); });
+    box.appendChild(inp); grid.appendChild(box);
   });
 }
 document.getElementById("weekGoalInput").addEventListener("input", e => { weeks[activeWeekIdx].goal = e.target.value; safeSet("nb_weeks_v1", JSON.stringify(weeks)); });
