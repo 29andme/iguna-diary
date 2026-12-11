@@ -41,7 +41,7 @@
     margin: 0; padding: 0;
     background: var(--bg); color: var(--text);
     font-family: var(--app-font);
-    line-height: 1.5; overflow-x: hidden;
+    line-height: 1.5; overflow-x: clip;
     transition: background 0.2s, color 0.2s;
   }
 
@@ -49,7 +49,7 @@
   .top-bar {
     background: var(--surface); border-bottom: 1px solid var(--border);
     padding: 12px 20px; display: flex; align-items: center; justify-content: space-between;
-    gap: 12px; position: sticky; top: 0; z-index: 100;
+    gap: 12px; position: fixed; top: 0; left: 0; right: 0; z-index: 120;
   }
   .brand-group { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
   .brand-title { font-family: inherit; font-size: 18px; font-weight: 700; letter-spacing: -0.01em; }
@@ -88,14 +88,14 @@
   /* App Container */
   .main-container {
     max-width: 1440px; margin: 0 auto;
-    padding: 16px 16px calc(48px + env(safe-area-inset-bottom));
+    padding: calc(var(--header-total-h, 114px) + 12px) 16px calc(48px + env(safe-area-inset-bottom));
   }
 
   /* Mobile Tabs (hidden on Desktop) */
   .mobile-tabs {
     display: grid; grid-template-columns: repeat(4, 1fr);
-    gap: 6px; margin: -6px 0 10px; padding: 8px 0 8px;
-    position: sticky; top: var(--topbar-h, 62px); z-index: 95;
+    gap: 6px; padding: 8px 16px;
+    position: fixed; top: var(--topbar-h, 54px); left: 0; right: 0; z-index: 115;
     background: var(--bg); border-bottom: 1px solid var(--border);
   }
   .tab-btn {
@@ -419,7 +419,7 @@
       더 좋은 다이어리를 만들기 위해 여러분의 솔직한 목소리를 듣고 있어요.<br>
       남겨주신 아이디어는 다음 업데이트에 적극 반영할게요!
     </p>
-    <textarea id="feedbackText" placeholder="예: 이 기능 너무 좋아요! / 이런 기능이 추가되면 좋겠어요 / 이 부분이 조금 불편해요..." style="min-height:100px; margin-bottom:10px;"></textarea>
+    <textarea id="feedbackText" placeholder="예: 이 기능 너무 좋아요! / 이런 기능이 추가되면 좋겠어요 / 이 부분이 조금 불편해요..." style="min-height:110px; margin-bottom:10px; background:transparent; border:none; border-bottom:1px solid var(--border); border-radius:0; padding:6px 4px; font-size:12.5px; line-height:1.55;"></textarea>
     <div id="feedbackMsg" style="font-size:12px; color:var(--orange); font-weight:700; min-height:18px; margin-bottom:8px;"></div>
     <div style="display:flex; justify-content:flex-end; gap:8px;">
       <button class="btn" id="cancelFeedbackBtn">닫기</button>
@@ -537,9 +537,14 @@ document.querySelectorAll(".mobile-tabs .tab-btn").forEach(b => b.addEventListen
 }));
 function syncTopbarHeight() {
   const tb = document.querySelector(".top-bar");
-  if (tb) document.documentElement.style.setProperty("--topbar-h", tb.offsetHeight + "px");
+  const mt = document.getElementById("mobileTabs");
+  const tbH = tb ? tb.offsetHeight : 54;
+  const mtH = (mt && window.innerWidth < 1040) ? mt.offsetHeight : 0;
+  document.documentElement.style.setProperty("--topbar-h", tbH + "px");
+  document.documentElement.style.setProperty("--header-total-h", (tbH + mtH) + "px");
 }
 syncTopbarHeight();
+window.addEventListener("load", syncTopbarHeight);
 window.addEventListener("resize", () => {
   syncTopbarHeight();
   const activeBtn = document.querySelector(".mobile-tabs .tab-btn.active");
@@ -936,6 +941,8 @@ let weeks = JSON.parse(safeGet("nb_weeks_v1", "null")) || [
 weeks.forEach((w, i) => { if (!w.startDate) { w.startDate = addDaysStr(thisMonday, i * 7); w.id = formatWeekLabel(w.startDate); } });
 let activeWeekIdx = 0;
 
+let lastWeekClick = { ds: null, time: 0 };
+
 function renderWeek() {
   const strip = document.getElementById("weekStrip");
   strip.innerHTML = "";
@@ -954,6 +961,23 @@ function renderWeek() {
     const ds = addDaysStr(cur.startDate, idx);
     const md = `${Number(ds.slice(5,7))}/${Number(ds.slice(8,10))}`;
     const box = document.createElement("div"); box.className = "day-box";
+    box.style.cursor = "pointer";
+    box.addEventListener("click", (e) => {
+      const now = Date.now();
+      if (lastWeekClick.ds === ds && now - lastWeekClick.time < 420) {
+        if (e.target.tagName === "INPUT" && e.target.value.trim()) return;
+        lastWeekClick = { ds: null, time: 0 };
+        activeDay = ds;
+        ensureDay(activeDay);
+        renderAllDay();
+        handleMobileTab("day");
+        if (window.innerWidth >= 1040) {
+          document.getElementById("panel-day").scrollIntoView({ behavior: "smooth", block: "start" });
+        }
+        return;
+      }
+      lastWeekClick = { ds, time: now };
+    });
     const lbl = document.createElement("div"); lbl.className = "day-label"; lbl.textContent = `${day} (${md})`;
     box.appendChild(lbl);
 
@@ -971,7 +995,7 @@ function renderWeek() {
     }
     const inp = document.createElement("input");
     inp.type = "text";
-    inp.style.cssText = "font-size:12px; padding:6px 8px; height:32px;";
+    inp.style.cssText = "border:none; border-bottom:1px solid var(--border); border-radius:0; background:transparent; padding:4px 4px; font-size:12.5px; height:30px;";
     inp.placeholder = `${day} 계획 한 줄...`; inp.value = (cur.days[day] || "").replace(/\n/g, " ");
     inp.addEventListener("input", () => { cur.days[day] = inp.value; safeSet("nb_weeks_v1", JSON.stringify(weeks)); });
     box.appendChild(inp); grid.appendChild(box);
