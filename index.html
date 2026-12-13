@@ -2814,8 +2814,161 @@ function wrapLines(ctx, text, maxW) {
   return lines;
 }
 
-document.getElementById("makeCertBtn").addEventListener("click", () => {
+document.getElementById("makeCertBtn").addEventListener("click", async () => {
   const pal = THEME_CANVAS[curTheme] || THEME_CANVAS.mocha;
+  const isHouseMode = (window.innerWidth >= 1040)
+    ? (pcViewMode === "house")
+    : (document.querySelector(".mobile-tabs .tab-btn.active")?.dataset.tab === "house");
+
+  if (isHouseMode) {
+    const ym = getHouseMonthKey();
+    const areas = ensureHouseMonth().slice(0, 6);
+    const mainAffirm = (houseMonthAffirms[ym] || "나는 월천 사업가가 된다").trim();
+
+    const loadImg = (item) => new Promise((resolve) => {
+      if (!item) return resolve(null);
+      const src = typeof item === "string" ? item : item.src;
+      const px = typeof item === "object" && typeof item.x === "number" ? item.x : 50;
+      const py = typeof item === "object" && typeof item.y === "number" ? item.y : 50;
+      if (!src) return resolve(null);
+      const im = new Image();
+      im.onload = () => resolve({ img: im, x: px, y: py });
+      im.onerror = () => resolve(null);
+      im.src = src;
+    });
+
+    const loadedAreaImgs = await Promise.all(areas.map(a => loadImg((a.imgs && a.imgs[0]) || null)));
+
+    const c = document.createElement("canvas");
+    c.width = 1080; c.height = 1350;
+    const ctx = c.getContext("2d");
+
+    ctx.fillStyle = pal.bg; ctx.fillRect(0, 0, c.width, c.height);
+    ctx.fillStyle = pal.card; ctx.beginPath(); ctx.roundRect(44, 44, 992, 1262, 36); ctx.fill();
+    ctx.strokeStyle = pal.accent; ctx.lineWidth = 3; ctx.stroke();
+
+    // Header Pill
+    ctx.fillStyle = pal.soft; ctx.beginPath(); ctx.roundRect(84, 84, 300, 44, 22); ctx.fill();
+    ctx.fillStyle = pal.accent; ctx.font = "700 20px Pretendard, sans-serif";
+    ctx.fillText("나 바꾸기 · 이번달의 나", 112, 113);
+
+    ctx.textAlign = "right"; ctx.fillStyle = pal.muted; ctx.font = "700 22px Pretendard, sans-serif";
+    ctx.fillText(`${calYear}년 ${calMonth + 1}월 · ${areas.length}개 영역`, 996, 113);
+
+    // Main Identity Affirmation Box
+    ctx.fillStyle = pal.soft; ctx.beginPath(); ctx.roundRect(84, 150, 912, 112, 24); ctx.fill();
+    ctx.textAlign = "center";
+    ctx.fillStyle = pal.orange; ctx.font = "700 17px Pretendard, sans-serif";
+    ctx.fillText("THIS MONTH'S IDENTITY", 540, 184);
+    ctx.fillStyle = pal.text; ctx.font = "700 32px Hahmlet, Pretendard, serif";
+    const afClip = mainAffirm.length > 28 ? mainAffirm.slice(0, 28) + "…" : mainAffirm;
+    ctx.fillText(`“${afClip}”`, 540, 232);
+    ctx.textAlign = "left";
+
+    // Area Cards (2 cols x up to 3 rows)
+    const startX = 84, startY = 284, gapX = 20, gapY = 18;
+    const cardW = (912 - gapX) / 2;
+    const rows = Math.max(1, Math.ceil(areas.length / 2));
+    const availH = 852;
+    const cardH = Math.floor((availH - gapY * (rows - 1)) / rows);
+
+    areas.forEach((area, idx) => {
+      const col = idx % 2;
+      const row = Math.floor(idx / 2);
+      const x = startX + col * (cardW + gapX);
+      const y = startY + row * (cardH + gapY);
+
+      ctx.fillStyle = pal.soft;
+      ctx.beginPath(); ctx.roundRect(x, y, cardW, cardH, 22); ctx.fill();
+
+      // Color bar on left
+      ctx.fillStyle = area.color || pal.accent;
+      ctx.beginPath(); ctx.roundRect(x + 14, y + 18, 10, cardH - 36, 5); ctx.fill();
+
+      const imgObj = loadedAreaImgs[idx];
+      const hasImg = !!(imgObj && imgObj.img);
+      const imgSize = Math.min(118, cardH - 36);
+      const textMaxW = hasImg ? (cardW - 56 - imgSize - 14) : (cardW - 56);
+
+      if (hasImg) {
+        const ix = x + cardW - imgSize - 16;
+        const iy = y + 18;
+        ctx.save();
+        ctx.beginPath(); ctx.roundRect(ix, iy, imgSize, imgSize, 14); ctx.clip();
+        const im = imgObj.img;
+        const ir = im.naturalWidth / Math.max(1, im.naturalHeight);
+        let dw, dh, dx, dy;
+        if (ir > 1) {
+          dh = imgSize; dw = imgSize * ir; dx = ix - (dw - imgSize) * (imgObj.x / 100); dy = iy;
+        } else {
+          dw = imgSize; dh = imgSize / ir; dx = ix; dy = iy - (dh - imgSize) * (imgObj.y / 100);
+        }
+        ctx.drawImage(im, dx, dy, dw, dh);
+        ctx.restore();
+      }
+
+      // Title
+      ctx.fillStyle = pal.text; ctx.font = "700 24px Pretendard, sans-serif";
+      ctx.fillText(area.title || "영역", x + 36, y + 46);
+
+      // Affirmation
+      let curY = y + 80;
+      const affTxt = (area.affirm || "").trim();
+      if (affTxt) {
+        ctx.fillStyle = pal.accent; ctx.font = "600 17px Pretendard, sans-serif";
+        const lines = wrapLines(ctx, affTxt, textMaxW).slice(0, 2);
+        lines.forEach(ln => {
+          ctx.fillText(ln, x + 36, curY);
+          curY += 24;
+        });
+        curY += 6;
+      }
+
+      // Actions
+      const acts = (area.actions || []).filter(ac => (ac.text || "").trim());
+      if (acts.length) {
+        const maxActs = Math.max(1, Math.floor((y + cardH - 18 - curY) / 26));
+        acts.slice(0, maxActs).forEach(ac => {
+          ctx.fillStyle = pal.text; ctx.font = "500 16px Pretendard, sans-serif";
+          const freq = ac.freq ? `[${ac.freq}] ` : "";
+          const raw = `• ${freq}${ac.text.trim()}`;
+          let clipped = raw;
+          while (ctx.measureText(clipped).width > textMaxW && clipped.length > 4) {
+            clipped = clipped.slice(0, -1);
+          }
+          if (clipped !== raw) clipped = clipped.slice(0, -1) + "…";
+          ctx.fillText(clipped, x + 36, curY);
+          curY += 26;
+        });
+      } else if (!affTxt) {
+        ctx.fillStyle = pal.muted; ctx.font = "500 16px Pretendard, sans-serif";
+        ctx.fillText("이번 달의 나를 채워 보세요", x + 36, curY);
+      }
+    });
+
+    // Stamp & Footer
+    ctx.save(); ctx.translate(908, 1212); ctx.rotate(-0.14);
+    ctx.strokeStyle = pal.orange; ctx.lineWidth = 4;
+    ctx.beginPath(); ctx.arc(0, 0, 62, 0, Math.PI * 2); ctx.stroke();
+    ctx.beginPath(); ctx.arc(0, 0, 52, 0, Math.PI * 2); ctx.lineWidth = 1.8; ctx.stroke();
+    ctx.fillStyle = pal.orange; ctx.textAlign = "center";
+    ctx.font = "700 15px Pretendard, sans-serif"; ctx.fillText("THIS MONTH", 0, -8);
+    ctx.font = "800 20px Pretendard, sans-serif"; ctx.fillText("VISION", 0, 16);
+    ctx.font = "700 13px Pretendard, sans-serif"; ctx.fillText("이구나", 0, 38);
+    ctx.restore();
+
+    ctx.fillStyle = pal.muted; ctx.font = "600 22px Hahmlet, serif";
+    ctx.fillText("이구나 · 나 바꾸기 마음공부 다이어리", 84, 1226);
+
+    const dataUrl = c.toDataURL("image/png");
+    document.getElementById("certPreviewImg").src = dataUrl;
+    const dl = document.getElementById("downloadCertLink");
+    dl.href = dataUrl; dl.download = `na-bakkugi-house-${ym}.png`;
+    document.getElementById("certModal").classList.add("open");
+    document.getElementById("makeCertBtn").classList.add("is-active");
+    return;
+  }
+
   const data = daysData[activeDay];
   const todos = (data.todos || []).filter(t => t.text.trim());
   const doneTodos = todos.filter(t => t.done);
