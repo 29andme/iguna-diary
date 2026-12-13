@@ -846,12 +846,17 @@
     display: none; position: fixed; inset: 0; z-index: 999;
     background: rgba(0,0,0,0.65); padding: 18px;
     align-items: center; justify-content: center;
+    overflow-y: auto;
   }
   .modal-backdrop.open { display: flex; }
   .modal-box {
     background: var(--surface); border: 1px solid var(--border);
     border-radius: 18px; max-width: 440px; width: 100%;
     padding: 18px; text-align: left; max-height: 90vh; overflow-y: auto;
+  }
+  #feedbackModal {
+    align-items: flex-start;
+    padding-top: max(28px, 10vh);
   }
   .modal-box img {
     width: 100%; border-radius: 12px; border: 1px solid var(--border);
@@ -1076,11 +1081,11 @@
       더 좋은 다이어리를 만들기 위해 여러분의 솔직한 목소리를 듣고 있어요.<br>
       남겨주신 의견은 다음 업데이트에 적극 반영할게요!
     </p>
-    <textarea id="feedbackText" placeholder="예: 이 기능 너무 좋아요! / 이런 기능이 추가되면 좋겠어요 / 이 부분이 조금 불편해요 (답변을 원하시면 닉네임이나 연락처도 적어 주세요)" style="min-height:150px; width:100%; margin-bottom:12px; background:transparent; border:none; border-top:1px solid var(--border); border-bottom:1px solid var(--border); border-radius:0; padding:10px 2px; font-size:13.5px; line-height:1.6; outline:none;"></textarea>
+    <textarea id="feedbackText" placeholder="예: 이 기능 너무 좋아요! / 이런 기능이 추가되면 좋겠어요 / 이 부분이 조금 불편해요 (답변을 원하시면 닉네임이나 연락처도 적어 주세요)" style="min-height:140px; width:100%; margin-bottom:12px; background:transparent; border:none; border-top:1px solid var(--border); border-bottom:1px solid var(--border); border-radius:0; padding:10px 2px; font-size:16px; line-height:1.55; outline:none;"></textarea>
     <div id="feedbackMsg" style="font-size:12px; color:var(--orange); font-weight:700; min-height:18px; margin-bottom:8px;"></div>
     <div style="display:flex; justify-content:flex-end; gap:8px;">
-      <button class="btn btn-primary" id="submitFeedbackBtn">의견 보내기</button>
-      <button class="btn" id="cancelFeedbackBtn">닫기</button>
+      <button type="button" class="btn btn-primary" id="submitFeedbackBtn" style="touch-action:manipulation;">의견 보내기</button>
+      <button type="button" class="btn" id="cancelFeedbackBtn" style="touch-action:manipulation;">닫기</button>
     </div>
   </div>
 </div>
@@ -3307,8 +3312,11 @@ document.getElementById("feedbackModal").addEventListener("click", (e) => {
     document.getElementById("feedbackModal").classList.remove("open");
   }
 });
+document.getElementById("submitFeedbackBtn").addEventListener("mousedown", (e) => e.preventDefault());
 document.getElementById("submitFeedbackBtn").addEventListener("click", async () => {
-  const txt = document.getElementById("feedbackText").value.trim();
+  const feedbackInput = document.getElementById("feedbackText");
+  feedbackInput.blur();
+  const txt = feedbackInput.value.trim();
   const msgEl = document.getElementById("feedbackMsg");
   const btnEl = document.getElementById("submitFeedbackBtn");
   if (!txt) {
