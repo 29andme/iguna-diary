@@ -3305,8 +3305,31 @@ document.getElementById("openFeedbackBtn").addEventListener("click", () => {
   document.getElementById("feedbackMsg").textContent = "";
   document.getElementById("feedbackModal").classList.add("open");
 });
-document.getElementById("closeFeedbackBtn").addEventListener("click", () => document.getElementById("feedbackModal").classList.remove("open"));
-document.getElementById("cancelFeedbackBtn").addEventListener("click", () => document.getElementById("feedbackModal").classList.remove("open"));
+function closeFeedbackModalAction() {
+  const feedbackInput = document.getElementById("feedbackText");
+  if (feedbackInput) feedbackInput.blur();
+  document.getElementById("feedbackModal").classList.remove("open");
+}
+["closeFeedbackBtn", "cancelFeedbackBtn"].forEach((id) => {
+  const el = document.getElementById(id);
+  let tStart = null;
+  el.addEventListener("touchstart", (e) => {
+    const t = e.touches && e.touches[0];
+    tStart = t ? { x: t.clientX, y: t.clientY } : null;
+  }, { passive: true });
+  el.addEventListener("touchend", (e) => {
+    if (!tStart) return;
+    const t = e.changedTouches && e.changedTouches[0];
+    const dx = t ? Math.abs(t.clientX - tStart.x) : 0;
+    const dy = t ? Math.abs(t.clientY - tStart.y) : 0;
+    tStart = null;
+    if (dx < 12 && dy < 12) {
+      e.preventDefault();
+      closeFeedbackModalAction();
+    }
+  });
+  el.addEventListener("click", closeFeedbackModalAction);
+});
 document.getElementById("feedbackModal").addEventListener("click", (e) => {
   if (e.target.id === "feedbackModal") {
     document.getElementById("feedbackModal").classList.remove("open");
