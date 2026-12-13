@@ -3302,6 +3302,11 @@ document.getElementById("openFeedbackBtn").addEventListener("click", () => {
 });
 document.getElementById("closeFeedbackBtn").addEventListener("click", () => document.getElementById("feedbackModal").classList.remove("open"));
 document.getElementById("cancelFeedbackBtn").addEventListener("click", () => document.getElementById("feedbackModal").classList.remove("open"));
+document.getElementById("feedbackModal").addEventListener("click", (e) => {
+  if (e.target.id === "feedbackModal") {
+    document.getElementById("feedbackModal").classList.remove("open");
+  }
+});
 document.getElementById("submitFeedbackBtn").addEventListener("click", async () => {
   const txt = document.getElementById("feedbackText").value.trim();
   const msgEl = document.getElementById("feedbackMsg");
@@ -3318,26 +3323,29 @@ document.getElementById("submitFeedbackBtn").addEventListener("click", async () 
   btnEl.textContent = "보내는 중...";
   msgEl.textContent = "";
   try {
-    const res = await fetch("https://formsubmit.co/ajax/29andme@naver.com", {
+    const res = await fetch("https://api.web3forms.com/submit", {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
         "Accept": "application/json"
       },
       body: JSON.stringify({
-        _subject: "[MIND DIARY] 사용자 의견이 도착했어요",
-        _captcha: "false",
-        _template: "table",
+        access_key: "05c355e2-3bba-4da5-9c98-ea4545eb2ac8",
+        subject: "[MIND DIARY] 사용자 의견이 도착했어요",
+        from_name: "MIND DIARY",
         작성일: todayStr,
         의견내용: txt
       })
     });
     const data = await res.json().catch(() => ({}));
-    if (!res.ok || (data.success !== "true" && data.success !== true)) {
-      throw new Error("send_failed");
+    if (!res.ok || !data.success) {
+      throw new Error(data.message || "send_failed");
     }
     msgEl.textContent = "✅ 소중한 의견이 바로 전달되었어요! 감사합니다.";
     document.getElementById("feedbackText").value = "";
+    setTimeout(() => {
+      document.getElementById("feedbackModal").classList.remove("open");
+    }, 1200);
   } catch (err) {
     msgEl.textContent = "전송에 실패했어요. (피클 앱 내부가 아닌 웹페이지 링크에서 바로 전송돼요)";
   } finally {
