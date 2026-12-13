@@ -1155,6 +1155,14 @@ function getNowKst() {
 }
 const todayStr = getNowKst().dateStr;
 const curHourStr = getNowKst().hourStr;
+(() => {
+  const el = document.getElementById("headerDateStr");
+  if (!el) return;
+  const [y, m, d] = todayStr.split("-").map(Number);
+  const wdays = ["일", "월", "화", "수", "목", "금", "토"];
+  const w = wdays[new Date(Date.UTC(y, m - 1, d)).getUTCDay()];
+  el.textContent = `${y}년 ${m}월 ${d}일 ${w}요일 | 이구나 · 자각과 실행`;
+})();
 
 // Themes & Fonts
 const FONT_MAP = {
@@ -1294,14 +1302,14 @@ let daysData = JSON.parse(safeGet("nb_days_v1", "null")) || {
       "14": "나 바꾸기 카페 초대글 다듬기",
       "16": "웹 다이어리 PC / 모바일 기획",
       "19": "필라테스 50분 운동",
-      "21": "1:1 마음공부 전화 상담",
+      "21": "1:1 전화 상담",
       "22": "따뜻한 차 · 오늘의 감사 회고"
     },
     todos: [
       { text: "아침 자각일지 & 감사 3가지 적기", done: true },
       { text: "나 바꾸기 카페 초대글 최종 점검", done: true },
       { text: "비전보드 웹메이커 6종 템플릿 확인", done: true },
-      { text: "오후 9시 1:1 마음공부 상담 준비", done: false },
+      { text: "오후 9시 1:1 상담 준비", done: false },
       { text: "오픈톡방 오늘의 미션 인증샷 올리기", done: false },
       { text: "자기 전 내일 05:00~24:00 계획 짜기", done: false }
     ],
@@ -2442,7 +2450,7 @@ const MONTH_EMOJIS = [
   { e: "✈️", label: "여행" },
   { e: "💼", label: "일" },
   { e: "🏥", label: "병원" },
-  { e: "🌿", label: "마음공부" }
+  { e: "🌿", label: "자각" }
 ];
 function renderMonthEmojiPicker() {
   const row = document.getElementById("monthEmojiPicker");
@@ -3023,7 +3031,7 @@ document.getElementById("makeCertBtn").addEventListener("click", async () => {
     ctx.restore();
 
     ctx.fillStyle = pal.muted; ctx.font = "600 22px Hahmlet, serif";
-    ctx.fillText("이구나 · 나 바꾸기 마음공부 다이어리", 84, footerY + 46);
+    ctx.fillText("이구나 · 나 바꾸기 다이어리", 84, footerY + 46);
 
     openCertModal(c, `na-bakkugi-house-${ym}.png`, "✨ 이번달의 나 인증 카드", houseZones);
     return;
@@ -3132,7 +3140,7 @@ document.getElementById("makeCertBtn").addEventListener("click", async () => {
   ctx.restore();
 
   ctx.fillStyle = pal.muted; ctx.font = "600 22px Hahmlet, serif";
-  ctx.fillText("이구나 · 나 바꾸기 마음공부 다이어리", 88, 1222);
+  ctx.fillText("이구나 · 나 바꾸기 다이어리", 88, 1222);
 
   const dailyZones = [
     { x: lx + 128, y: ly + 68, w: lw - 144, h: lh - 84 },
