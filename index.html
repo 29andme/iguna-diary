@@ -1076,10 +1076,10 @@
       더 좋은 다이어리를 만들기 위해 여러분의 솔직한 목소리를 듣고 있어요.<br>
       남겨주신 의견은 다음 업데이트에 적극 반영할게요!
     </p>
-    <textarea id="feedbackText" placeholder="예: 이 기능 너무 좋아요! / 이런 기능이 추가되면 좋겠어요 / 이 부분이 조금 불편해요" style="min-height:150px; width:100%; margin-bottom:12px; background:transparent; border:none; border-top:1px solid var(--border); border-bottom:1px solid var(--border); border-radius:0; padding:10px 2px; font-size:13.5px; line-height:1.6; outline:none;"></textarea>
+    <textarea id="feedbackText" placeholder="예: 이 기능 너무 좋아요! / 이런 기능이 추가되면 좋겠어요 / 이 부분이 조금 불편해요 (답변을 원하시면 닉네임이나 연락처도 적어 주세요)" style="min-height:150px; width:100%; margin-bottom:12px; background:transparent; border:none; border-top:1px solid var(--border); border-bottom:1px solid var(--border); border-radius:0; padding:10px 2px; font-size:13.5px; line-height:1.6; outline:none;"></textarea>
     <div id="feedbackMsg" style="font-size:12px; color:var(--orange); font-weight:700; min-height:18px; margin-bottom:8px;"></div>
     <div style="display:flex; justify-content:flex-end; gap:8px;">
-      <button class="btn btn-primary" id="submitFeedbackBtn">의견 작성 완료</button>
+      <button class="btn btn-primary" id="submitFeedbackBtn">의견 보내기</button>
       <button class="btn" id="cancelFeedbackBtn">닫기</button>
     </div>
   </div>
@@ -1120,10 +1120,12 @@
 
 <!-- Cert Card Modal -->
 <div class="modal-backdrop" id="certModal">
-  <div class="modal-box" style="text-align:center; max-height:88vh; overflow-y:auto; padding:14px;">
-    <strong style="font-size:14.5px;">✨ 오픈톡 계획 & 자각 인증 카드</strong>
+  <div class="modal-box" style="text-align:center; max-height:90vh; overflow-y:auto; padding:14px;">
+    <strong id="certModalTitle" style="font-size:14.5px;">✨ 오픈톡 계획 & 자각 인증 카드</strong>
     <p class="sub" style="margin-top:2px; font-size:11px;">이미지를 저장해 오픈톡 미션에 공유해 보세요</p>
-    <img id="certPreviewImg" alt="인증 카드 미리보기" style="max-height:58vh; width:auto; max-width:100%; object-fit:contain; margin:8px auto; display:block; border-radius:10px; border:1px solid var(--border);">
+    <div id="certZoomViewport" style="max-height:58vh; overflow:hidden; margin:8px auto; border-radius:10px; border:1px solid var(--border); background:var(--surface); display:flex; justify-content:center; align-items:center; touch-action:none;">
+      <canvas id="certPreviewCanvas" style="max-height:58vh; width:auto; max-width:100%; display:block; transform-origin:center center; touch-action:none; cursor:grab;"></canvas>
+    </div>
     <div style="display:flex; gap:8px; justify-content:center; margin-top:4px;">
       <a class="btn btn-primary" id="downloadCertLink" download="na-bakkugi-plan.png" style="text-decoration:none;">이미지 저장</a>
       <button class="btn" id="closeCertBtn">닫기</button>
@@ -2909,6 +2911,7 @@ document.getElementById("makeCertBtn").addEventListener("click", async () => {
     ctx.fillText(`${calYear}년 ${calMonth + 1}월 · ${areas.length}개 영역`, 996, 113);
 
     // Main Identity Affirmation Box (no clipping)
+    const houseZones = [];
     ctx.fillStyle = pal.soft; ctx.beginPath(); ctx.roundRect(84, 150, 912, mainBoxH, 24); ctx.fill();
     ctx.textAlign = "center";
     ctx.fillStyle = pal.orange; ctx.font = "700 17px Pretendard, sans-serif";
@@ -2917,6 +2920,7 @@ document.getElementById("makeCertBtn").addEventListener("click", async () => {
     mainLines.forEach((ln, li) => {
       ctx.fillText(ln, 540, 230 + li * 44);
     });
+    houseZones.push({ x: 108, y: 198, w: 864, h: mainBoxH - 54 });
     ctx.textAlign = "left";
 
     // Area Cards (Left: Big Title + Affirmation + Actions | Right: All Added Photos)
@@ -2940,6 +2944,7 @@ document.getElementById("makeCertBtn").addEventListener("click", async () => {
       ctx.fillText(area.title || "영역", lx, ly);
       ly += 14;
 
+      const textZoneTop = ly + 2;
       if (affLines.length) {
         ly += 24;
         ctx.fillStyle = pal.accent; ctx.font = "600 21px Pretendard, sans-serif";
@@ -2964,6 +2969,7 @@ document.getElementById("makeCertBtn").addEventListener("click", async () => {
         ctx.fillStyle = pal.muted; ctx.font = "500 18px Pretendard, sans-serif";
         ctx.fillText("이번 달의 나를 채워 보세요", lx, ly);
       }
+      houseZones.push({ x: lx - 4, y: textZoneTop, w: leftW + 8, h: Math.max(24, y + cardH - 18 - textZoneTop) });
 
       // Right layer: All uploaded images
       if (hasImgs) {
@@ -2980,6 +2986,7 @@ document.getElementById("makeCertBtn").addEventListener("click", async () => {
           const row = Math.floor(ii / cols);
           const ix = rx + col * (cellW + imgGap);
           const iy = ry + row * (cellH + imgGap);
+          houseZones.push({ x: ix, y: iy, w: cellW, h: cellH });
           ctx.save();
           ctx.beginPath(); ctx.roundRect(ix, iy, cellW, cellH, 14); ctx.clip();
           const im = imgObj.img;
@@ -3013,12 +3020,7 @@ document.getElementById("makeCertBtn").addEventListener("click", async () => {
     ctx.fillStyle = pal.muted; ctx.font = "600 22px Hahmlet, serif";
     ctx.fillText("이구나 · 나 바꾸기 마음공부 다이어리", 84, footerY + 46);
 
-    const dataUrl = c.toDataURL("image/png");
-    document.getElementById("certPreviewImg").src = dataUrl;
-    const dl = document.getElementById("downloadCertLink");
-    dl.href = dataUrl; dl.download = `na-bakkugi-house-${ym}.png`;
-    document.getElementById("certModal").classList.add("open");
-    document.getElementById("makeCertBtn").classList.add("is-active");
+    openCertModal(c, `na-bakkugi-house-${ym}.png`, "✨ 이번달의 나 인증 카드", houseZones);
     return;
   }
 
@@ -3127,13 +3129,165 @@ document.getElementById("makeCertBtn").addEventListener("click", async () => {
   ctx.fillStyle = pal.muted; ctx.font = "600 22px Hahmlet, serif";
   ctx.fillText("이구나 · 나 바꾸기 마음공부 다이어리", 88, 1222);
 
-  const dataUrl = c.toDataURL("image/png");
-  document.getElementById("certPreviewImg").src = dataUrl;
+  const dailyZones = [
+    { x: lx + 128, y: ly + 68, w: lw - 144, h: lh - 84 },
+    { x: rx + 16, y: ry1 + 64, w: rw - 32, h: rh1 - 80 },
+    { x: rx + 16, y: ry2 + 64, w: rw - 32, h: rh2 - 80 }
+  ];
+  openCertModal(c, `na-bakkugi-${activeDay}.png`, "✨ 오픈톡 계획 & 자각 인증 카드", dailyZones);
+});
+
+let certScale = 1;
+let certPanX = 0;
+let certPanY = 0;
+let certTargetScale = 1;
+let certTargetPanX = 0;
+let certTargetPanY = 0;
+let certZoomRaf = null;
+
+function applyCertTransform() {
+  const pc = document.getElementById("certPreviewCanvas");
+  if (pc) {
+    pc.style.transform = `translate(${certPanX}px, ${certPanY}px) scale(${certScale})`;
+  }
+}
+
+function stepCertZoomAnim() {
+  const ease = 0.24;
+  certScale += (certTargetScale - certScale) * ease;
+  certPanX += (certTargetPanX - certPanX) * ease;
+  certPanY += (certTargetPanY - certPanY) * ease;
+  if (
+    Math.abs(certTargetScale - certScale) < 0.002 &&
+    Math.abs(certTargetPanX - certPanX) < 0.2 &&
+    Math.abs(certTargetPanY - certPanY) < 0.2
+  ) {
+    certScale = certTargetScale;
+    certPanX = certTargetPanX;
+    certPanY = certTargetPanY;
+    applyCertTransform();
+    certZoomRaf = null;
+    return;
+  }
+  applyCertTransform();
+  certZoomRaf = requestAnimationFrame(stepCertZoomAnim);
+}
+
+function scheduleCertZoom() {
+  if (!certZoomRaf) certZoomRaf = requestAnimationFrame(stepCertZoomAnim);
+}
+
+function resetCertZoom() {
+  if (certZoomRaf) { cancelAnimationFrame(certZoomRaf); certZoomRaf = null; }
+  certScale = certTargetScale = 1;
+  certPanX = certTargetPanX = 0;
+  certPanY = certTargetPanY = 0;
+  applyCertTransform();
+}
+
+function syncCertDownload() {
+  const pc = document.getElementById("certPreviewCanvas");
   const dl = document.getElementById("downloadCertLink");
-  dl.href = dataUrl; dl.download = `na-bakkugi-${activeDay}.png`;
+  if (pc && dl) dl.href = pc.toDataURL("image/png");
+}
+
+function openCertModal(srcCanvas, filename, titleText) {
+  const pc = document.getElementById("certPreviewCanvas");
+  pc.width = srcCanvas.width;
+  pc.height = srcCanvas.height;
+  const pCtx = pc.getContext("2d");
+  pCtx.drawImage(srcCanvas, 0, 0);
+  resetCertZoom();
+  const titleEl = document.getElementById("certModalTitle");
+  if (titleEl && titleText) titleEl.textContent = titleText;
+  const dl = document.getElementById("downloadCertLink");
+  dl.download = filename;
+  syncCertDownload();
   document.getElementById("certModal").classList.add("open");
   document.getElementById("makeCertBtn").classList.add("is-active");
-});
+}
+
+(function bindCertZoom() {
+  const vp = document.getElementById("certZoomViewport");
+  const pc = document.getElementById("certPreviewCanvas");
+  if (!pc || !vp) return;
+  const activePts = new Map();
+  let pinchStartDist = 0;
+  let pinchStartScale = 1;
+  let pinchStartMid = null;
+  let pinchStartPan = { x: 0, y: 0 };
+  let panStartPt = null;
+
+  vp.addEventListener("pointerdown", (ev) => {
+    ev.preventDefault();
+    activePts.set(ev.pointerId, { x: ev.clientX, y: ev.clientY });
+    try { vp.setPointerCapture(ev.pointerId); } catch (e) {}
+
+    if (activePts.size === 2) {
+      const pts = Array.from(activePts.values());
+      pinchStartDist = Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y);
+      pinchStartScale = certTargetScale;
+      pinchStartMid = { x: (pts[0].x + pts[1].x) / 2, y: (pts[0].y + pts[1].y) / 2 };
+      pinchStartPan = { x: certTargetPanX, y: certTargetPanY };
+      panStartPt = null;
+      return;
+    }
+
+    if (activePts.size === 1) {
+      panStartPt = { x: ev.clientX, y: ev.clientY, panX: certTargetPanX, panY: certTargetPanY };
+    }
+  });
+
+  vp.addEventListener("pointermove", (ev) => {
+    if (!activePts.has(ev.pointerId)) return;
+    ev.preventDefault();
+    activePts.set(ev.pointerId, { x: ev.clientX, y: ev.clientY });
+
+    if (activePts.size === 2 && pinchStartDist > 0) {
+      const pts = Array.from(activePts.values());
+      const dist = Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y);
+      const mid = { x: (pts[0].x + pts[1].x) / 2, y: (pts[0].y + pts[1].y) / 2 };
+      const ratio = 1 + ((dist / pinchStartDist) - 1) * 0.55;
+      certTargetScale = Math.max(1, Math.min(4, pinchStartScale * ratio));
+      if (certTargetScale <= 1.02) {
+        certTargetScale = 1;
+        certTargetPanX = 0;
+        certTargetPanY = 0;
+      } else {
+        certTargetPanX = pinchStartPan.x + (mid.x - pinchStartMid.x) * 0.85;
+        certTargetPanY = pinchStartPan.y + (mid.y - pinchStartMid.y) * 0.85;
+      }
+      scheduleCertZoom();
+      return;
+    }
+
+    if (activePts.size === 1 && panStartPt && certTargetScale > 1) {
+      certTargetPanX = panStartPt.panX + (ev.clientX - panStartPt.x);
+      certTargetPanY = panStartPt.panY + (ev.clientY - panStartPt.y);
+      scheduleCertZoom();
+    }
+  });
+
+  const endPtr = (ev) => {
+    activePts.delete(ev.pointerId);
+    if (activePts.size < 2) pinchStartDist = 0;
+    if (activePts.size === 0) panStartPt = null;
+  };
+  vp.addEventListener("pointerup", endPtr);
+  vp.addEventListener("pointercancel", endPtr);
+
+  vp.addEventListener("wheel", (ev) => {
+    ev.preventDefault();
+    const delta = ev.deltaY < 0 ? 1.08 : 0.92;
+    certTargetScale = Math.max(1, Math.min(4, certTargetScale * delta));
+    if (certTargetScale <= 1.02) {
+      certTargetScale = 1;
+      certTargetPanX = 0;
+      certTargetPanY = 0;
+    }
+    scheduleCertZoom();
+  }, { passive: false });
+})();
 
 document.getElementById("closeCertBtn").addEventListener("click", () => {
   document.getElementById("certModal").classList.remove("open");
@@ -3148,16 +3302,48 @@ document.getElementById("openFeedbackBtn").addEventListener("click", () => {
 });
 document.getElementById("closeFeedbackBtn").addEventListener("click", () => document.getElementById("feedbackModal").classList.remove("open"));
 document.getElementById("cancelFeedbackBtn").addEventListener("click", () => document.getElementById("feedbackModal").classList.remove("open"));
-document.getElementById("submitFeedbackBtn").addEventListener("click", () => {
+document.getElementById("submitFeedbackBtn").addEventListener("click", async () => {
   const txt = document.getElementById("feedbackText").value.trim();
+  const msgEl = document.getElementById("feedbackMsg");
+  const btnEl = document.getElementById("submitFeedbackBtn");
   if (!txt) {
-    document.getElementById("feedbackMsg").textContent = "의견을 먼저 입력해 주세요!";
+    msgEl.textContent = "의견을 먼저 입력해 주세요!";
     return;
   }
   const fbList = JSON.parse(safeGet("nb_feedback_v1", "[]"));
   fbList.unshift({ date: todayStr, text: txt });
   safeSet("nb_feedback_v1", JSON.stringify(fbList));
-  document.getElementById("feedbackMsg").textContent = "✅ 소중한 의견이 기록되었어요! (추후 오픈톡/폼 링크 연결 시 바로 전송됩니다)";
+
+  btnEl.disabled = true;
+  btnEl.textContent = "보내는 중...";
+  msgEl.textContent = "";
+  try {
+    const res = await fetch("https://formsubmit.co/ajax/29andme@naver.com", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "Accept": "application/json"
+      },
+      body: JSON.stringify({
+        _subject: "[MIND DIARY] 사용자 의견이 도착했어요",
+        _captcha: "false",
+        _template: "table",
+        작성일: todayStr,
+        의견내용: txt
+      })
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok || (data.success !== "true" && data.success !== true)) {
+      throw new Error("send_failed");
+    }
+    msgEl.textContent = "✅ 소중한 의견이 바로 전달되었어요! 감사합니다.";
+    document.getElementById("feedbackText").value = "";
+  } catch (err) {
+    msgEl.textContent = "전송에 실패했어요. (피클 앱 내부가 아닌 웹페이지 링크에서 바로 전송돼요)";
+  } finally {
+    btnEl.disabled = false;
+    btnEl.textContent = "의견 보내기";
+  }
 });
 
 // Initial Renders
