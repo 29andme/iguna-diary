@@ -2822,7 +2822,7 @@ document.getElementById("makeCertBtn").addEventListener("click", async () => {
 
   if (isHouseMode) {
     const ym = getHouseMonthKey();
-    const areas = ensureHouseMonth().slice(0, 6);
+    const areas = ensureHouseMonth();
     const mainAffirm = (houseMonthAffirms[ym] || "나는 월천 사업가가 된다").trim();
 
     const loadImg = (item) => new Promise((resolve) => {
@@ -2837,14 +2837,67 @@ document.getElementById("makeCertBtn").addEventListener("click", async () => {
       im.src = src;
     });
 
-    const loadedAreaImgs = await Promise.all(areas.map(a => loadImg((a.imgs && a.imgs[0]) || null)));
+    const loadedAreaImgs = await Promise.all(areas.map(a => Promise.all((a.imgs || []).map(loadImg))));
+
+    // Measure text & layout dynamically so nothing gets clipped
+    const tmpC = document.createElement("canvas");
+    const mCtx = tmpC.getContext("2d");
+
+    mCtx.font = "700 32px Hahmlet, Pretendard, serif";
+    const mainLines = wrapLines(mCtx, `“${mainAffirm}”`, 832);
+    const mainBoxH = Math.max(112, 74 + mainLines.length * 44);
+
+    const cardW = 912;
+    const gapY = 20;
+    const cardsMeta = areas.map((area, idx) => {
+      const imgs = loadedAreaImgs[idx].filter(Boolean);
+      const hasImgs = imgs.length > 0;
+      const rightW = hasImgs ? 356 : 0;
+      const leftW = hasImgs ? (cardW - 56 - rightW - 24) : (cardW - 56);
+
+      const affTxt = (area.affirm || "").trim();
+      mCtx.font = "600 21px Pretendard, sans-serif";
+      const affLines = affTxt ? wrapLines(mCtx, affTxt, leftW) : [];
+
+      const acts = (area.actions || []).filter(ac => (ac.text || "").trim());
+      mCtx.font = "500 19px Pretendard, sans-serif";
+      const actLinesList = acts.map(ac => {
+        const freq = ac.freq ? `[${ac.freq}] ` : "";
+        return wrapLines(mCtx, `• ${freq}${ac.text.trim()}`, leftW);
+      });
+      const totalActLines = actLinesList.reduce((s, arr) => s + arr.length, 0);
+
+      let leftH = 26 + 44; // top pad + big title
+      if (affLines.length) leftH += 12 + affLines.length * 30;
+      if (totalActLines) leftH += 14 + totalActLines * 28 + Math.max(0, acts.length - 1) * 4;
+      if (!affLines.length && !totalActLines) leftH += 40;
+      leftH += 24;
+
+      let rightH = 0;
+      if (hasImgs) {
+        const cnt = imgs.length;
+        const cols = cnt === 1 ? 1 : 2;
+        const rows = Math.ceil(cnt / cols);
+        const cellH = cnt === 1 ? 230 : (cnt <= 4 ? 148 : 116);
+        const imgGap = 8;
+        rightH = 40 + rows * cellH + (rows - 1) * imgGap;
+      }
+
+      const cardH = Math.max(150, leftH, rightH);
+      return { area, imgs, hasImgs, rightW, leftW, affLines, actLinesList, cardH };
+    });
+
+    const startY = 150 + mainBoxH + 22;
+    const totalCardsH = cardsMeta.reduce((s, m) => s + m.cardH, 0) + Math.max(0, cardsMeta.length - 1) * gapY;
+    const footerY = startY + totalCardsH + 34;
+    const canvasH = Math.max(1350, footerY + 136);
 
     const c = document.createElement("canvas");
-    c.width = 1080; c.height = 1350;
+    c.width = 1080; c.height = canvasH;
     const ctx = c.getContext("2d");
 
     ctx.fillStyle = pal.bg; ctx.fillRect(0, 0, c.width, c.height);
-    ctx.fillStyle = pal.card; ctx.beginPath(); ctx.roundRect(44, 44, 992, 1262, 36); ctx.fill();
+    ctx.fillStyle = pal.card; ctx.beginPath(); ctx.roundRect(44, 44, 992, canvasH - 88, 36); ctx.fill();
     ctx.strokeStyle = pal.accent; ctx.lineWidth = 3; ctx.stroke();
 
     // Header Pill
@@ -2855,99 +2908,99 @@ document.getElementById("makeCertBtn").addEventListener("click", async () => {
     ctx.textAlign = "right"; ctx.fillStyle = pal.muted; ctx.font = "700 22px Pretendard, sans-serif";
     ctx.fillText(`${calYear}년 ${calMonth + 1}월 · ${areas.length}개 영역`, 996, 113);
 
-    // Main Identity Affirmation Box
-    ctx.fillStyle = pal.soft; ctx.beginPath(); ctx.roundRect(84, 150, 912, 112, 24); ctx.fill();
+    // Main Identity Affirmation Box (no clipping)
+    ctx.fillStyle = pal.soft; ctx.beginPath(); ctx.roundRect(84, 150, 912, mainBoxH, 24); ctx.fill();
     ctx.textAlign = "center";
     ctx.fillStyle = pal.orange; ctx.font = "700 17px Pretendard, sans-serif";
     ctx.fillText("THIS MONTH'S IDENTITY", 540, 184);
     ctx.fillStyle = pal.text; ctx.font = "700 32px Hahmlet, Pretendard, serif";
-    const afClip = mainAffirm.length > 28 ? mainAffirm.slice(0, 28) + "…" : mainAffirm;
-    ctx.fillText(`“${afClip}”`, 540, 232);
+    mainLines.forEach((ln, li) => {
+      ctx.fillText(ln, 540, 230 + li * 44);
+    });
     ctx.textAlign = "left";
 
-    // Area Cards (2 cols x up to 3 rows)
-    const startX = 84, startY = 284, gapX = 20, gapY = 18;
-    const cardW = (912 - gapX) / 2;
-    const rows = Math.max(1, Math.ceil(areas.length / 2));
-    const availH = 852;
-    const cardH = Math.floor((availH - gapY * (rows - 1)) / rows);
-
-    areas.forEach((area, idx) => {
-      const col = idx % 2;
-      const row = Math.floor(idx / 2);
-      const x = startX + col * (cardW + gapX);
-      const y = startY + row * (cardH + gapY);
+    // Area Cards (Left: Big Title + Affirmation + Actions | Right: All Added Photos)
+    let curCardY = startY;
+    cardsMeta.forEach((meta) => {
+      const { area, imgs, hasImgs, rightW, leftW, affLines, actLinesList, cardH } = meta;
+      const x = 84;
+      const y = curCardY;
 
       ctx.fillStyle = pal.soft;
-      ctx.beginPath(); ctx.roundRect(x, y, cardW, cardH, 22); ctx.fill();
+      ctx.beginPath(); ctx.roundRect(x, y, cardW, cardH, 24); ctx.fill();
 
       // Color bar on left
       ctx.fillStyle = area.color || pal.accent;
-      ctx.beginPath(); ctx.roundRect(x + 14, y + 18, 10, cardH - 36, 5); ctx.fill();
+      ctx.beginPath(); ctx.roundRect(x + 16, y + 20, 12, cardH - 40, 6); ctx.fill();
 
-      const imgObj = loadedAreaImgs[idx];
-      const hasImg = !!(imgObj && imgObj.img);
-      const imgSize = Math.min(118, cardH - 36);
-      const textMaxW = hasImg ? (cardW - 56 - imgSize - 14) : (cardW - 56);
+      // Left layer: Big Area Title + Affirmation + Actions
+      const lx = x + 44;
+      let ly = y + 54;
+      ctx.fillStyle = pal.text; ctx.font = "800 34px Pretendard, sans-serif";
+      ctx.fillText(area.title || "영역", lx, ly);
+      ly += 14;
 
-      if (hasImg) {
-        const ix = x + cardW - imgSize - 16;
-        const iy = y + 18;
-        ctx.save();
-        ctx.beginPath(); ctx.roundRect(ix, iy, imgSize, imgSize, 14); ctx.clip();
-        const im = imgObj.img;
-        const ir = im.naturalWidth / Math.max(1, im.naturalHeight);
-        let dw, dh, dx, dy;
-        if (ir > 1) {
-          dh = imgSize; dw = imgSize * ir; dx = ix - (dw - imgSize) * (imgObj.x / 100); dy = iy;
-        } else {
-          dw = imgSize; dh = imgSize / ir; dx = ix; dy = iy - (dh - imgSize) * (imgObj.y / 100);
-        }
-        ctx.drawImage(im, dx, dy, dw, dh);
-        ctx.restore();
-      }
-
-      // Title
-      ctx.fillStyle = pal.text; ctx.font = "700 24px Pretendard, sans-serif";
-      ctx.fillText(area.title || "영역", x + 36, y + 46);
-
-      // Affirmation
-      let curY = y + 80;
-      const affTxt = (area.affirm || "").trim();
-      if (affTxt) {
-        ctx.fillStyle = pal.accent; ctx.font = "600 17px Pretendard, sans-serif";
-        const lines = wrapLines(ctx, affTxt, textMaxW).slice(0, 2);
-        lines.forEach(ln => {
-          ctx.fillText(ln, x + 36, curY);
-          curY += 24;
+      if (affLines.length) {
+        ly += 24;
+        ctx.fillStyle = pal.accent; ctx.font = "600 21px Pretendard, sans-serif";
+        affLines.forEach(ln => {
+          ctx.fillText(ln, lx, ly);
+          ly += 30;
         });
-        curY += 6;
       }
 
-      // Actions
-      const acts = (area.actions || []).filter(ac => (ac.text || "").trim());
-      if (acts.length) {
-        const maxActs = Math.max(1, Math.floor((y + cardH - 18 - curY) / 26));
-        acts.slice(0, maxActs).forEach(ac => {
-          ctx.fillStyle = pal.text; ctx.font = "500 16px Pretendard, sans-serif";
-          const freq = ac.freq ? `[${ac.freq}] ` : "";
-          const raw = `• ${freq}${ac.text.trim()}`;
-          let clipped = raw;
-          while (ctx.measureText(clipped).width > textMaxW && clipped.length > 4) {
-            clipped = clipped.slice(0, -1);
+      if (actLinesList.length) {
+        ly += 16;
+        ctx.fillStyle = pal.text; ctx.font = "500 19px Pretendard, sans-serif";
+        actLinesList.forEach((lines, ai) => {
+          lines.forEach(ln => {
+            ctx.fillText(ln, lx, ly);
+            ly += 28;
+          });
+          if (ai < actLinesList.length - 1) ly += 4;
+        });
+      } else if (!affLines.length) {
+        ly += 26;
+        ctx.fillStyle = pal.muted; ctx.font = "500 18px Pretendard, sans-serif";
+        ctx.fillText("이번 달의 나를 채워 보세요", lx, ly);
+      }
+
+      // Right layer: All uploaded images
+      if (hasImgs) {
+        const rx = x + cardW - rightW - 20;
+        const ry = y + 20;
+        const cnt = imgs.length;
+        const cols = cnt === 1 ? 1 : 2;
+        const imgGap = 8;
+        const cellW = cols === 1 ? rightW : (rightW - imgGap) / 2;
+        const cellH = cnt === 1 ? Math.max(200, cardH - 40) : (cnt <= 4 ? 148 : 116);
+
+        imgs.forEach((imgObj, ii) => {
+          const col = ii % cols;
+          const row = Math.floor(ii / cols);
+          const ix = rx + col * (cellW + imgGap);
+          const iy = ry + row * (cellH + imgGap);
+          ctx.save();
+          ctx.beginPath(); ctx.roundRect(ix, iy, cellW, cellH, 14); ctx.clip();
+          const im = imgObj.img;
+          const ir = im.naturalWidth / Math.max(1, im.naturalHeight);
+          const cr = cellW / cellH;
+          let dw, dh, dx, dy;
+          if (ir > cr) {
+            dh = cellH; dw = cellH * ir; dx = ix - (dw - cellW) * (imgObj.x / 100); dy = iy;
+          } else {
+            dw = cellW; dh = cellW / ir; dx = ix; dy = iy - (dh - cellH) * (imgObj.y / 100);
           }
-          if (clipped !== raw) clipped = clipped.slice(0, -1) + "…";
-          ctx.fillText(clipped, x + 36, curY);
-          curY += 26;
+          ctx.drawImage(im, dx, dy, dw, dh);
+          ctx.restore();
         });
-      } else if (!affTxt) {
-        ctx.fillStyle = pal.muted; ctx.font = "500 16px Pretendard, sans-serif";
-        ctx.fillText("이번 달의 나를 채워 보세요", x + 36, curY);
       }
+
+      curCardY += cardH + gapY;
     });
 
     // Stamp & Footer
-    ctx.save(); ctx.translate(908, 1212); ctx.rotate(-0.14);
+    ctx.save(); ctx.translate(908, footerY + 34); ctx.rotate(-0.14);
     ctx.strokeStyle = pal.orange; ctx.lineWidth = 4;
     ctx.beginPath(); ctx.arc(0, 0, 62, 0, Math.PI * 2); ctx.stroke();
     ctx.beginPath(); ctx.arc(0, 0, 52, 0, Math.PI * 2); ctx.lineWidth = 1.8; ctx.stroke();
@@ -2958,7 +3011,7 @@ document.getElementById("makeCertBtn").addEventListener("click", async () => {
     ctx.restore();
 
     ctx.fillStyle = pal.muted; ctx.font = "600 22px Hahmlet, serif";
-    ctx.fillText("이구나 · 나 바꾸기 마음공부 다이어리", 84, 1226);
+    ctx.fillText("이구나 · 나 바꾸기 마음공부 다이어리", 84, footerY + 46);
 
     const dataUrl = c.toDataURL("image/png");
     document.getElementById("certPreviewImg").src = dataUrl;
