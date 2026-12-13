@@ -498,6 +498,8 @@
   .cal-title { font-family: inherit; font-size: 15px; font-weight: 700; }
   .cal-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 2px; }
   .cal-dow { text-align: center; font-size: 10px; font-weight: 700; color: var(--muted); padding: 2px 0; }
+  .cal-dow.sun { color: #D93025; }
+  .cal-dow.sat { color: #0000FF; }
   .cal-cell {
     min-height: 62px; background: var(--surface-2);
     border: 1px solid transparent; border-radius: 6px; padding: 2px;
@@ -505,7 +507,50 @@
   }
   .cal-cell.today { border-color: var(--orange); background: var(--orange-soft); }
   .cal-cell.selected { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
-  .cal-num { font-size: 10px; font-weight: 700; margin-bottom: 2px; padding-left: 1px; }
+  .cal-num {
+    font-size: 10px; font-weight: 700; margin-bottom: 2px; padding-left: 1px;
+    display: flex; align-items: baseline; gap: 2px; min-width: 0;
+  }
+  .cal-cell.holiday .cal-num { color: #D93025; }
+  .cal-cell.sat:not(.holiday) .cal-num { color: #0000FF; }
+  .cal-cell.period-actual {
+    background: rgba(225, 29, 72, 0.08);
+    border-color: rgba(225, 29, 72, 0.28);
+  }
+  .cal-cell.period-predicted {
+    border-style: dashed;
+    border-color: rgba(225, 29, 72, 0.32);
+  }
+  .cal-period-mark {
+    margin-left: auto; font-size: 8.5px; line-height: 1; flex-shrink: 0;
+  }
+  .cal-period-mark.pred { opacity: 0.45; }
+  .period-bar {
+    display: flex; align-items: center; justify-content: space-between; gap: 6px; flex-wrap: wrap;
+    margin-top: 8px; padding-top: 8px; border-top: 1px dashed var(--border);
+    font-size: 11px;
+  }
+  .period-toggle-btn {
+    border: 1px solid rgba(225, 29, 72, 0.35); background: var(--surface);
+    color: #BE123C; border-radius: 999px; padding: 3px 10px;
+    font-size: 11px; font-weight: 700; cursor: pointer; font-family: inherit;
+    display: inline-flex; align-items: center; gap: 4px;
+  }
+  .period-toggle-btn.active {
+    background: #E11D48; color: #fff; border-color: #E11D48;
+  }
+  .period-cfg {
+    display: inline-flex; align-items: center; gap: 4px; color: var(--muted); font-size: 10.5px; font-weight: 600;
+  }
+  .period-cfg input {
+    width: 36px; text-align: center; border: 1px solid var(--border); border-radius: 6px;
+    background: var(--surface); color: var(--text); font-size: 10.5px; font-weight: 700;
+    padding: 2px 3px; font-family: inherit;
+  }
+  .cal-holiday-name {
+    font-size: 7px; font-weight: 600; color: #D93025;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
   .cal-notes { display: flex; flex-direction: column; gap: 1.5px; }
   .cal-note-item {
     font-size: 8.5px; line-height: 1.2; letter-spacing: -0.02em; color: #2C2520;
@@ -644,26 +689,28 @@
     cursor: pointer; font-family: inherit;
   }
   .week-routine-lines {
-    display: flex; flex-direction: column; gap: 2px; margin-bottom: 2px;
+    display: flex; flex-direction: column; gap: 5px; margin-top: 2px;
   }
   .week-routine-line {
-    display: flex; align-items: baseline; gap: 4px;
-    font-size: 13px; line-height: 1.5;
+    display: flex; align-items: center; gap: 4px;
+    font-size: 12px; line-height: 1.4; font-weight: 500;
     color: var(--text); word-break: keep-all;
   }
   .week-routine-line-txt {
-    display: inline;
-    padding: 0 3px;
-    border-radius: 0;
-    -webkit-box-decoration-break: clone;
-    box-decoration-break: clone;
+    display: inline-block;
+    padding: 2px 7px;
+    border-radius: 0 5px 5px 0;
+    max-width: calc(100% - 22px);
+    overflow-wrap: anywhere;
   }
   .week-routine-line-rm {
-    border: none; background: transparent; color: var(--muted); opacity: 0.55;
-    cursor: pointer; font-size: 12px; padding: 0 2px; line-height: 1; font-family: inherit;
-    flex-shrink: 0;
+    border: none; background: transparent; color: var(--muted); opacity: 0.45;
+    cursor: pointer; font-size: 11px; width: 16px; height: 16px;
+    display: inline-flex; align-items: center; justify-content: center;
+    padding: 0; line-height: 1; font-family: inherit;
+    flex-shrink: 0; border-radius: 50%;
   }
-  .week-routine-line-rm:hover { opacity: 1; }
+  .week-routine-line-rm:hover { opacity: 1; background: var(--surface-2); }
 
   /* Monthly Execution O/△/X Table */
   .exec-table-wrap {
@@ -721,15 +768,25 @@
   }
   .exec-table thead th.exec-sticky-col {
     background: var(--surface-2);
+    text-align: center !important;
   }
   .exec-row-title {
-    display: flex; align-items: center; gap: 4px;
-    font-size: 10px; font-weight: 700; color: var(--text);
-    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    display: flex; align-items: flex-start; gap: 5px;
+    font-size: 9.5px; font-weight: 700; color: var(--text);
+    line-height: 1.25;
+  }
+  .exec-area-circle {
+    display: inline-flex; align-items: center; justify-content: center;
+    min-width: 18px; height: 18px; padding: 0 3px;
+    border-radius: 999px; color: #fff;
+    font-size: 7.5px; font-weight: 800; line-height: 1;
+    flex-shrink: 0; letter-spacing: -0.04em;
+    white-space: nowrap;
   }
   .exec-row-sub {
     font-size: 9px; color: var(--muted); margin-top: 1px;
-    display: flex; align-items: center; justify-content: space-between; gap: 4px;
+    display: flex; align-items: center; justify-content: flex-end; gap: 4px;
+    font-weight: 700;
   }
   .exec-cell-btn {
     width: 100%; height: 30px;
@@ -967,9 +1024,10 @@
         </div>
         <div class="cal-grid" id="calGrid"></div>
 
-        <div style="margin-top:10px; padding-top:10px; border-top:1px solid var(--border);">
+        <div id="monthMemoDrawer" style="display:none; margin-top:10px; padding-top:10px; border-top:1px solid var(--border);">
           <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
             <strong id="selectedDateLabel" style="font-size:12px;">선택 일정</strong>
+            <button type="button" id="closeMonthMemoBtn" class="btn btn-sm" style="padding:2px 8px; font-size:11px;">닫기</button>
           </div>
           <div class="color-row" id="monthColorPicker" style="display:flex; gap:5px; margin-bottom:6px; flex-wrap:wrap;"></div>
           <div id="monthEmojiPicker" style="display:flex; gap:4px; margin-bottom:6px; flex-wrap:wrap; align-items:center;"></div>
@@ -978,6 +1036,7 @@
             <button class="btn btn-primary btn-sm" id="addMonthMemoBtn" style="flex-shrink:0;">추가</button>
           </div>
           <div id="monthMemoList" style="margin-top:6px;"></div>
+          <div id="monthPeriodBar" class="period-bar"></div>
         </div>
         <div id="monthExecTable"></div>
       </div>
@@ -1691,33 +1750,9 @@ function renderDayWeekPlanBanner() {
   // 주간에서 배치한 행동(routineKey가 있는 항목)만 모으고, 이번달 영역 순서대로 정렬
   const routinesOrder = getMonthRoutines(activeDay.slice(0, 7));
   const areaOrderMap = new Map();
-  const routineFreqMap = new Map();
   routinesOrder.forEach((r, idx) => {
     if (!areaOrderMap.has(r.areaTitle)) areaOrderMap.set(r.areaTitle, idx);
-    routineFreqMap.set(r.key, r.freq);
   });
-
-  const curMon = getMondayOfDate(activeDay);
-  const getWeeklyCountLabel = (it) => {
-    let doneCnt = 0;
-    let assignedCnt = 0;
-    for (let i = 0; i < 7; i++) {
-      const ds = addDaysStr(curMon, i);
-      if (getExecState(ds, it.routineKey, it.text) === "O") doneCnt++;
-      const dd = daysData[ds];
-      if (dd && Array.isArray(dd.todos) && dd.todos.some(td => (it.routineKey && td.routineKey === it.routineKey) || (td.text || "").trim() === it.text)) {
-        assignedCnt++;
-      }
-    }
-    const freqStr = String(routineFreqMap.get(it.routineKey) || "");
-    let targetCnt = assignedCnt;
-    if (freqStr.includes("매일")) targetCnt = 7;
-    else {
-      const m = freqStr.match(/주\s*(\d+)\s*회/);
-      if (m) targetCnt = Number(m[1]);
-    }
-    return targetCnt > 0 ? `${doneCnt}/${targetCnt}` : `${doneCnt}회`;
-  };
 
   const normalItems = [];
   const carriedItems = [];
@@ -1764,7 +1799,27 @@ function renderDayWeekPlanBanner() {
 
   const head = document.createElement("div");
   head.className = "day-routine-bar-head";
-  head.innerHTML = `<span>📌 오늘의 행동</span>`;
+  const headTitle = document.createElement("span");
+  headTitle.textContent = "📌 오늘의 행동";
+  const goExecBtn = document.createElement("button");
+  goExecBtn.type = "button";
+  goExecBtn.textContent = "📊 이번달 실행표";
+  goExecBtn.style.cssText = "border:1px solid var(--border); background:var(--surface); color:var(--text); border-radius:999px; padding:2px 8px; font-size:10px; font-weight:700; cursor:pointer; font-family:inherit;";
+  goExecBtn.addEventListener("click", () => {
+    const scrollToExec = () => {
+      const target = document.getElementById("monthExecTable");
+      if (target) target.scrollIntoView({ behavior: "smooth", block: "start" });
+    };
+    if (window.innerWidth < 1040) {
+      handleMobileTab("month");
+      requestAnimationFrame(() => requestAnimationFrame(scrollToExec));
+    } else {
+      if (typeof pcViewMode !== "undefined" && pcViewMode === "house") setPcView("workspace");
+      requestAnimationFrame(scrollToExec);
+    }
+  });
+  head.appendChild(headTitle);
+  head.appendChild(goExecBtn);
   wrap.appendChild(head);
 
   const buildChip = (it) => {
@@ -1777,12 +1832,8 @@ function renderDayWeekPlanBanner() {
     const txtEl = document.createElement("span");
     txtEl.style.textDecoration = it.done ? "line-through" : "none";
     txtEl.textContent = it.text;
-    const cntEl = document.createElement("span");
-    cntEl.style.cssText = "font-size:9.5px; font-weight:700; color:var(--muted); margin-left:2px;";
-    cntEl.textContent = getWeeklyCountLabel(it);
     chip.innerHTML = dotHtml;
     chip.appendChild(txtEl);
-    chip.appendChild(cntEl);
 
     if (!it.done) {
       const deferBtn = document.createElement("button");
@@ -1974,7 +2025,67 @@ document.getElementById("addAwareEntryBtn").addEventListener("click", () => open
 let calYear = Number(todayStr.slice(0, 4));
 let calMonth = Number(todayStr.slice(5, 7)) - 1;
 let selectedDate = todayStr;
+let monthMemoOpen = false;
 let monthMemos = JSON.parse(safeGet("nb_month_memos_v1", "{}"));
+let periodData = JSON.parse(safeGet("nb_period_v1", "null")) || { days: {}, cycleDays: 28, periodLen: 5, activeStart: null };
+if (!periodData || typeof periodData !== "object") periodData = { days: {}, cycleDays: 28, periodLen: 5, activeStart: null };
+if (!periodData.days || typeof periodData.days !== "object") periodData.days = {};
+if (!Number(periodData.cycleDays)) periodData.cycleDays = 28;
+if (!Number(periodData.periodLen)) periodData.periodLen = 5;
+if (typeof periodData.activeStart === "undefined") periodData.activeStart = null;
+
+function getPeriodStarts() {
+  const sorted = Object.keys(periodData.days).filter(k => periodData.days[k]).sort();
+  const starts = [];
+  sorted.forEach((ds) => {
+    if (!starts.length) { starts.push(ds); return; }
+    const prev = sorted[sorted.indexOf(ds) - 1];
+    const diff = Math.round((new Date(ds + "T00:00:00") - new Date(prev + "T00:00:00")) / 86400000);
+    if (diff > 2) starts.push(ds);
+  });
+  return starts;
+}
+
+function getPeriodStatus(ds) {
+  return periodData.days[ds] ? "actual" : "";
+}
+
+function renderMonthPeriodBar() {
+  const bar = document.getElementById("monthPeriodBar");
+  if (!bar) return;
+  const isEditingPeriod = !!periodData.activeStart;
+  const isActual = !!periodData.days[selectedDate];
+  const st = getPeriodStatus(selectedDate);
+  bar.innerHTML = "";
+
+  const left = document.createElement("div");
+  left.style.cssText = "display:flex; align-items:center; gap:6px; flex-wrap:wrap;";
+  const btn = document.createElement("button");
+  btn.type = "button";
+  btn.className = "period-toggle-btn" + (isEditingPeriod ? " active" : "");
+  btn.textContent = isEditingPeriod ? "🩸 생리끝" : "🩸 생리시작";
+  btn.addEventListener("click", () => {
+    if (periodData.activeStart) {
+      periodData.activeStart = null;
+    } else {
+      periodData.activeStart = selectedDate;
+      // 같은 주기(±15일 이내)에 있던 기존 생리 기록은 지우고 새 시작일로 교체
+      const selTime = new Date(selectedDate + "T00:00:00").getTime();
+      Object.keys(periodData.days).forEach((k) => {
+        const diff = Math.abs(Math.round((new Date(k + "T00:00:00").getTime() - selTime) / 86400000));
+        if (diff <= 15) delete periodData.days[k];
+      });
+      const plen = Math.max(1, Math.min(14, Number(periodData.periodLen) || 5));
+      for (let i = 0; i < plen; i++) {
+        periodData.days[addDaysStr(selectedDate, i)] = true;
+      }
+    }
+    safeSet("nb_period_v1", JSON.stringify(periodData));
+    renderCalendar();
+  });
+  left.appendChild(btn);
+  bar.appendChild(left);
+}
 
 const MEMO_COLORS = [
   { id: "yellow",   bg: "#FFF3B0", border: "#C49A3A" },
@@ -2024,12 +2135,41 @@ function getColorStyle(cid) { return MEMO_COLORS.find(c => c.id === cid) || MEMO
 
 let lastCalClick = { ds: null, time: 0 };
 
+const KR_FIXED_HOLIDAYS = {
+  "01-01": "신정",
+  "03-01": "삼일절",
+  "05-05": "어린이날",
+  "06-06": "현충일",
+  "08-15": "광복절",
+  "10-03": "개천절",
+  "10-09": "한글날",
+  "12-25": "성탄절"
+};
+const KR_SPECIAL_HOLIDAYS = {
+  "2025-01-28": "설날연휴", "2025-01-29": "설날", "2025-01-30": "설날연휴", "2025-03-03": "대체공휴일",
+  "2025-05-06": "대체공휴일", "2025-10-05": "추석연휴", "2025-10-06": "추석", "2025-10-07": "추석연휴", "2025-10-08": "대체공휴일",
+  "2026-02-16": "설날연휴", "2026-02-17": "설날", "2026-02-18": "설날연휴", "2026-03-02": "대체공휴일",
+  "2026-05-24": "부처님오신날", "2026-05-25": "대체공휴일", "2026-06-03": "지방선거", "2026-08-17": "대체공휴일",
+  "2026-09-24": "추석연휴", "2026-09-25": "추석", "2026-09-26": "추석연휴", "2026-10-05": "대체공휴일",
+  "2027-02-06": "설날연휴", "2027-02-07": "설날", "2027-02-08": "설날연휴", "2027-02-09": "대체공휴일",
+  "2027-05-13": "부처님오신날", "2027-08-16": "대체공휴일", "2027-09-14": "추석연휴", "2027-09-15": "추석",
+  "2027-09-16": "추석연휴", "2027-10-04": "대체공휴일", "2027-10-11": "대체공휴일", "2027-12-27": "대체공휴일",
+  "2028-01-26": "설날연휴", "2028-01-27": "설날", "2028-01-28": "설날연휴", "2028-04-12": "국회의원선거",
+  "2028-05-02": "부처님오신날", "2028-10-02": "추석연휴", "2028-10-03": "추석·개천절", "2028-10-04": "추석연휴", "2028-10-05": "대체공휴일"
+};
+function getKoreanHolidayName(ds) {
+  return KR_SPECIAL_HOLIDAYS[ds] || KR_FIXED_HOLIDAYS[ds.slice(5)] || "";
+}
+
 function renderCalendarGrid() {
   document.getElementById("calTitle").textContent = `${calYear}년 ${calMonth + 1}월`;
   const grid = document.getElementById("calGrid");
   grid.innerHTML = "";
-  ["일","월","화","수","목","금","토"].forEach(d => {
-    const el = document.createElement("div"); el.className = "cal-dow"; el.textContent = d; grid.appendChild(el);
+  ["일","월","화","수","목","금","토"].forEach((d, idx) => {
+    const el = document.createElement("div");
+    el.className = "cal-dow" + (idx === 0 ? " sun" : idx === 6 ? " sat" : "");
+    el.textContent = d;
+    grid.appendChild(el);
   });
   const firstDow = new Date(calYear, calMonth, 1).getDay();
   const lastDate = new Date(calYear, calMonth + 1, 0).getDate();
@@ -2038,9 +2178,17 @@ function renderCalendarGrid() {
   }
   for (let d = 1; d <= lastDate; d++) {
     const ds = `${calYear}-${String(calMonth+1).padStart(2,"0")}-${String(d).padStart(2,"0")}`;
+    const dow = (firstDow + d - 1) % 7;
+    const hName = getKoreanHolidayName(ds);
+    const isOff = (dow === 0 || !!hName);
+    const isSat = (dow === 6);
+    const pStat = getPeriodStatus(ds);
     const cell = document.createElement("div");
-    cell.className = "cal-cell" + (ds === todayStr ? " today" : "") + (ds === selectedDate ? " selected" : "");
-    const numEl = document.createElement("div"); numEl.className = "cal-num"; numEl.textContent = d;
+    cell.className = "cal-cell" + (ds === todayStr ? " today" : "") + (monthMemoOpen && ds === selectedDate ? " selected" : "") + (isOff ? " holiday" : "") + (isSat ? " sat" : "") + (pStat === "actual" ? " period-actual" : pStat === "predicted" ? " period-predicted" : "");
+    const numEl = document.createElement("div");
+    numEl.className = "cal-num";
+    const pMark = pStat === "actual" ? `<span class="cal-period-mark" title="생리일">🩸</span>` : pStat === "predicted" ? `<span class="cal-period-mark pred" title="생리 예정일">🩸</span>` : "";
+    numEl.innerHTML = `<span>${d}</span>` + (hName ? `<span class="cal-holiday-name">${escapeHtml(hName)}</span>` : "") + pMark;
     const notesEl = document.createElement("div"); notesEl.className = "cal-notes";
     getDayMemos(ds).forEach(m => {
       if (!m.text.trim()) return;
@@ -2063,7 +2211,39 @@ function renderCalendarGrid() {
         return;
       }
       lastCalClick = { ds, time: now };
-      selectedDate = ds; renderCalendar(); renderMonthMemoList();
+      if (periodData.activeStart) {
+        const startStr = periodData.activeStart;
+        const startTime = new Date(startStr + "T00:00:00").getTime();
+        const clickedTime = new Date(ds + "T00:00:00").getTime();
+        const diffDays = Math.round((clickedTime - startTime) / 86400000);
+        // 같은 주기(±15일 이내) 기존 기록을 비우고, 시작일~선택한 날짜까지 구간 전체를 이어서 채움
+        Object.keys(periodData.days).forEach((k) => {
+          const d = Math.abs(Math.round((new Date(k + "T00:00:00").getTime() - startTime) / 86400000));
+          if (d <= 15) delete periodData.days[k];
+        });
+        if (diffDays >= 0) {
+          const span = Math.min(14, diffDays);
+          for (let i = 0; i <= span; i++) {
+            periodData.days[addDaysStr(startStr, i)] = true;
+          }
+        } else {
+          // 시작일보다 앞 날짜를 누르면 새 시작일로 변경해 기본 5일 채움
+          periodData.activeStart = ds;
+          const plen = Math.max(1, Math.min(14, Number(periodData.periodLen) || 5));
+          for (let i = 0; i < plen; i++) {
+            periodData.days[addDaysStr(ds, i)] = true;
+          }
+        }
+        safeSet("nb_period_v1", JSON.stringify(periodData));
+        selectedDate = ds;
+        monthMemoOpen = true;
+      } else if (monthMemoOpen && selectedDate === ds) {
+        monthMemoOpen = false;
+      } else {
+        selectedDate = ds;
+        monthMemoOpen = true;
+      }
+      renderCalendar();
     });
     grid.appendChild(cell);
   }
@@ -2121,14 +2301,18 @@ function renderMonthExecTable() {
     const trH = document.createElement("tr");
     const thTitle = document.createElement("th");
     thTitle.className = "exec-sticky-col";
-    thTitle.textContent = "영역 · 행동";
+    thTitle.textContent = "행동";
     trH.appendChild(thTitle);
 
     for (let i = 0; i < 7; i++) {
       const ds = addDaysStr(mon, i);
       const dNum = Number(ds.slice(8, 10));
       const th = document.createElement("th");
+      const isOffDay = (i === 6 || !!getKoreanHolidayName(ds));
+      const isSatDay = (i === 5 && !isOffDay);
       th.innerHTML = `${dayNames[i]}<br><span style="font-weight:500; opacity:0.85;">${dNum}</span>`;
+      if (isOffDay && ds !== todayStr) th.style.color = "#D93025";
+      else if (isSatDay && ds !== todayStr) th.style.color = "#0000FF";
       if (ds === todayStr) th.className = "is-today";
       trH.appendChild(th);
     }
@@ -2141,20 +2325,10 @@ function renderMonthExecTable() {
       const tdName = document.createElement("td");
       tdName.className = "exec-sticky-col";
 
-      let oCnt = 0;
-      for (let i = 0; i < 7; i++) {
-        const ds = addDaysStr(mon, i);
-        if (getExecState(ds, r.key, r.text) === "O") oCnt++;
-      }
-
       tdName.innerHTML = `
         <div class="exec-row-title" title="${escapeHtml(r.text)}">
-          <span class="routine-dot" style="background:${r.accent};"></span>
-          <span style="overflow:hidden; text-overflow:ellipsis;">${escapeHtml(r.text)}</span>
-        </div>
-        <div class="exec-row-sub">
-          <span style="color:${r.accent}; font-weight:700;">${escapeHtml(r.areaTitle)}</span>
-          <span>O ${oCnt}회</span>
+          <span class="exec-area-circle" style="background:${r.accent};">${escapeHtml(r.areaTitle)}</span>
+          <span style="flex:1; min-width:0; word-break:keep-all; overflow-wrap:anywhere;">${escapeHtml(r.text)}</span>
         </div>
       `;
       tr.appendChild(tdName);
@@ -2211,6 +2385,9 @@ function renderCalendar() {
 
 let focusedMemoIdx = null;
 function renderMonthMemoList() {
+  const drawer = document.getElementById("monthMemoDrawer");
+  if (drawer) drawer.style.display = monthMemoOpen ? "block" : "none";
+  renderMonthPeriodBar();
   const items = getDayMemos(selectedDate);
   document.getElementById("selectedDateLabel").textContent = `${selectedDate} (${items.length}개)`;
   const listEl = document.getElementById("monthMemoList");
@@ -2302,8 +2479,10 @@ function addMonthMemo() {
   inp.value = ""; renderCalendar(); renderWeek();
 }
 renderMonthEmojiPicker();
-document.getElementById("prevMonthBtn").addEventListener("click", () => { if (--calMonth < 0) { calMonth = 11; calYear--; } renderCalendar(); renderWeek(); renderHouse(); });
-document.getElementById("nextMonthBtn").addEventListener("click", () => { if (++calMonth > 11) { calMonth = 0; calYear++; } renderCalendar(); renderWeek(); renderHouse(); });
+document.getElementById("prevMonthBtn").addEventListener("click", () => { monthMemoOpen = false; if (--calMonth < 0) { calMonth = 11; calYear--; } renderCalendar(); renderWeek(); renderHouse(); });
+document.getElementById("nextMonthBtn").addEventListener("click", () => { monthMemoOpen = false; if (++calMonth > 11) { calMonth = 0; calYear++; } renderCalendar(); renderWeek(); renderHouse(); });
+const closeMonthMemoBtnEl = document.getElementById("closeMonthMemoBtn");
+if (closeMonthMemoBtnEl) closeMonthMemoBtnEl.addEventListener("click", () => { monthMemoOpen = false; renderCalendar(); });
 document.getElementById("addMonthMemoBtn").addEventListener("click", addMonthMemo);
 document.getElementById("monthMemoInput").addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); addMonthMemo(); } });
 
@@ -2589,8 +2768,9 @@ function renderWeek() {
         line.className = "week-routine-line";
         const txtSpan = document.createElement("span");
         txtSpan.className = "week-routine-line-txt";
-        txtSpan.style.background = td.color || pal.soft;
-        if (td.done) txtSpan.style.textDecoration = "line-through";
+        txtSpan.style.background = pal.soft;
+        txtSpan.style.borderLeft = `3px solid ${pal.accent}`;
+        if (td.done) { txtSpan.style.textDecoration = "line-through"; txtSpan.style.opacity = "0.6"; }
         txtSpan.textContent = td.text;
         const rmBtn = document.createElement("button");
         rmBtn.type = "button";
