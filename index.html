@@ -4291,7 +4291,7 @@ handleMobileTab("month");
 const SYNC_URL = "https://akefdukmhhrqlqbecngk.supabase.co";
 const SYNC_KEY = "sb_publishable_LpCtCX2Jk2W8a6m9U41X7g_za7pDYV7";
 
-const syncState = { client: null, user: null, mode: "signin", timer: null, savedTimer: null, pushing: false, pending: false, reconciledFor: null };
+const syncState = { client: null, user: null, mode: "signin", timer: null, savedTimer: null, pushing: false, pending: false, reconciledFor: null, authBusy: false };
 
 function syncAvailable() {
   return (typeof window.supabase !== "undefined") && window.supabase && (typeof window.supabase.createClient === "function");
@@ -4520,6 +4520,7 @@ async function syncDoAuth() {
   if (btn) btn.disabled = true;
   const signingIn = syncState.mode === "signin";
   syncSay(signingIn ? "로그인 중…" : "가입 중…", "");
+  syncState.authBusy = true;
   try {
     const res = signingIn
       ? await syncState.client.auth.signInWithPassword({ email: email, password: pw })
@@ -4527,19 +4528,23 @@ async function syncDoAuth() {
     if (res && res.error) throw new Error(res.error.message || "인증 오류");
     const session = res && res.data ? res.data.session : null;
     if (!session) {
+      syncState.authBusy = false;
       syncSay("가입 요청이 접수됐어요. 메일 확인 링크가 필요할 수 있어요.", "ok");
       if (btn) btn.disabled = false;
       return;
     }
     syncState.user = session.user;
+    syncState.reconciledFor = session.user.id;
     if (pwEl) pwEl.value = "";
     syncRenderAuth();
     syncSay("연결됐어요. 기록을 확인하는 중…", "ok");
     const result = await syncReconcile({ silent: false });
+    syncState.authBusy = false;
     if (result === "reloaded" || result === "error") { if (btn) btn.disabled = false; return; }
     syncCloseModal();
     showToast("☁️ 클라우드에 연결됐어요");
   } catch (e) {
+    syncState.authBusy = false;
     syncSay(syncErrKo(e && e.message), "err");
   }
   if (btn) btn.disabled = false;
@@ -4704,7 +4709,7 @@ async function syncBoot() {
     syncState.user = s.user;
     syncRenderAuth();
     if (evt === "TOKEN_REFRESHED") return;
-    if (isNew && syncState.reconciledFor !== s.user.id) {
+    if (isNew && !syncState.authBusy && syncState.reconciledFor !== s.user.id) {
       syncState.reconciledFor = s.user.id;
       syncOnSignedIn();
     }
