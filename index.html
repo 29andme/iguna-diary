@@ -4503,7 +4503,8 @@ async function syncDoAuth() {
   if (btn) btn.disabled = false;
 }
 
-/* 카카오 간편 로그인 (Supabase OAuth) */
+/* 카카오 간편 로그인 (Supabase 커스텀 OIDC 공급자 custom:kakao) */
+const SYNC_KAKAO_PROVIDER = "custom:kakao";
 function syncAuthErrorFromUrl() {
   const h = window.location.hash || "";
   if (h.indexOf("error") < 0) return "";
@@ -4530,7 +4531,7 @@ async function syncKakaoLogin() {
   syncSay("카카오 로그인 화면으로 이동 중…", "");
   try {
     const res = await syncState.client.auth.signInWithOAuth({
-      provider: "kakao",
+      provider: SYNC_KAKAO_PROVIDER,
       options: { redirectTo: syncCurrentPageUrl() }
     });
     if (res && res.error) throw new Error(res.error.message || "카카오 로그인 오류");
