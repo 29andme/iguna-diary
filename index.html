@@ -2228,7 +2228,7 @@ function renderAwareList() {
     box.addEventListener("click", () => openEditAwareDialogue(idx));
     box.querySelector(".del-btn").addEventListener("click", (e) => {
       e.stopPropagation();
-      awareEntries.splice(idx, 1); safeSet("nb_aware_v1", JSON.stringify(awareEntries)); renderAwareList();
+      awareEntries.splice(idx, 1); safeSet("nb_aware_v1", JSON.stringify(awareEntries)); renderAwareList(); renderTodos();
     });
     list.appendChild(box);
   });
