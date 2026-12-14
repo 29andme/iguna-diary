@@ -1053,7 +1053,7 @@
     <button class="tab-btn active" data-tab="month">📅 월간</button>
     <button class="tab-btn" data-tab="week">🗓️ 주간</button>
     <button class="tab-btn" data-tab="day">⏰ 일간</button>
-    <button class="tab-btn" data-tab="todo">✅ 할일·자각</button>
+    <button class="tab-btn" data-tab="todo">✅ 자각</button>
   </nav>
 
   <!-- PC View Switcher (Visible on >= 1040px) -->
@@ -1154,7 +1154,7 @@
       <div class="card">
         <div class="card-head">
           <div>
-            <h3>🌿 오늘의 자각 · 나와의 대화</h3>
+            <h3>🌿 나와의 대화</h3>
             <p class="sub">내 안의 마음에 귀 기울이고 안아주기</p>
           </div>
           <button class="btn btn-sm" id="addAwareEntryBtn">+ 오늘 일지 추가</button>
@@ -2207,6 +2207,13 @@ function renderDayWeekPlanBanner() {
   goExecBtn.textContent = "📊 이번달 실행표";
   goExecBtn.style.cssText = "border:1px solid var(--border); background:var(--surface); color:var(--text); border-radius:999px; padding:2px 8px; font-size:10px; font-weight:700; cursor:pointer; font-family:inherit;";
   goExecBtn.addEventListener("click", () => {
+    const targetYear = Number(activeDay.slice(0, 4));
+    const targetMonth = Number(activeDay.slice(5, 7)) - 1;
+    if (!Number.isNaN(targetYear) && !Number.isNaN(targetMonth)) {
+      calYear = targetYear;
+      calMonth = targetMonth;
+      selectedDate = activeDay;
+    }
     const scrollToExec = () => {
       const target = document.getElementById("monthExecTable");
       if (target) target.scrollIntoView({ behavior: "smooth", block: "start" });
@@ -2216,6 +2223,8 @@ function renderDayWeekPlanBanner() {
       requestAnimationFrame(() => requestAnimationFrame(scrollToExec));
     } else {
       if (typeof pcViewMode !== "undefined" && pcViewMode === "house") setPcView("workspace");
+      renderCalendar();
+      renderWeek();
       requestAnimationFrame(scrollToExec);
     }
   });
@@ -2429,8 +2438,7 @@ function openEditAwareDialogue(idx) {
   document.getElementById("saveAwareModalBtn").textContent = "수정 내용 저장하기";
   document.getElementById("awareModal").classList.add("open");
   requestAnimationFrame(() => {
-    placeCaretAtEnd(ta);
-    ta.scrollTop = ta.scrollHeight;
+    ta.scrollTop = 0;
   });
 }
 document.getElementById("closeAwareModalBtn").addEventListener("click", () => document.getElementById("awareModal").classList.remove("open"));
@@ -2458,46 +2466,100 @@ document.getElementById("saveAwareModalBtn").addEventListener("click", () => {
   renderAwareList();
   renderTodos();
   renderTimeline();
-  if (typeof showToast === "function") showToast("할일·자각에 바로 이어졌어요");
+  if (typeof showToast === "function") showToast("자각에 바로 이어졌어요");
 });
 
+const openAwareFolders = new Set();
+function renderAwareItemBox(en, idx) {
+  const box = document.createElement("div");
+  box.style.cssText = "background:var(--surface-2); border-radius:10px; padding:10px 12px; margin-bottom:6px; cursor:pointer;";
+  const esc = (s) => (s || "").replace(/</g, "&lt;");
+  const planLabel = en.plan
+    ? ` · ${esc(stripRichTags(en.plan))}`
+    : (en.free === undefined ? " · 자각" : "");
+  box.innerHTML = `
+    <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
+      <span style="font-size:12px; font-weight:700; color:var(--orange); min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">📅 ${en.date}${planLabel}</span>
+      <button class="del-btn" style="font-size:13px; flex-shrink:0;">×</button>
+    </div>
+  `;
+  box.addEventListener("click", () => openEditAwareDialogue(idx));
+  box.querySelector(".del-btn").addEventListener("click", (e) => {
+    e.stopPropagation();
+    awareEntries.splice(idx, 1); safeSet("nb_aware_v1", JSON.stringify(awareEntries)); renderAwareList(); renderTodos(); renderTimeline();
+  });
+  return box;
+}
 function renderAwareList() {
   const list = document.getElementById("awareList");
   list.innerHTML = "";
-  awareEntries.slice(0, 4).forEach((en, idx) => {
-    const box = document.createElement("div");
-    box.style.cssText = "background:var(--surface-2); border-radius:10px; padding:10px 12px; margin-bottom:8px; cursor:pointer;";
-    const esc = (s) => (s || "").replace(/</g, "&lt;");
-    if (en.free !== undefined) {
-      const planLabel = en.plan ? ` · ${esc(en.plan)}` : "";
-      box.innerHTML = `
-        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:4px;">
-          <span style="font-size:11px; font-weight:700; color:var(--orange);">📅 ${en.date}${planLabel}</span>
-          <button class="del-btn" style="font-size:13px;">×</button>
-        </div>
-        <div style="font-size:12.5px; color:var(--text); white-space:pre-wrap; line-height:1.55;">${sanitizeRichHtml(en.free)}</div>
-      `;
+  if (!awareEntries.length) {
+    const empty = document.createElement("div");
+    empty.style.cssText = "font-size:12px; color:var(--muted); padding:10px 4px; text-align:center;";
+    empty.textContent = "아직 기록된 대화가 없어요. '+ 오늘 일지 추가'를 눌러 적어 보세요.";
+    list.appendChild(empty);
+    return;
+  }
+
+  const weekMon = getMondayOfDate(todayStr);
+  const weekSun = addDaysStr(weekMon, 6);
+  const thisWeekItems = [];
+  const monthBuckets = new Map();
+
+  awareEntries.forEach((en, idx) => {
+    const d = en.date || "";
+    if (d >= weekMon && d <= weekSun) {
+      thisWeekItems.push({ en, idx });
     } else {
-      const desireHtml = en.desire
-        ? `<div style="font-size:12px; color:var(--text); margin-top:4px;">• <strong>원하는 것:</strong> ${esc(en.desire)}</div>`
-        : "";
-      box.innerHTML = `
-        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:4px;">
-          <span style="font-size:11px; font-weight:700; color:var(--orange);">📅 ${en.date} 자각</span>
-          <button class="del-btn" style="font-size:13px;">×</button>
-        </div>
-        <div style="font-size:12px; color:var(--text); margin-bottom:4px;">• <strong>생각:</strong> ${esc(en.notice)}</div>
-        <div style="font-size:12px; color:var(--text);">• <strong>감정:</strong> ${esc(en.love)}</div>
-        ${desireHtml}
-      `;
+      const ym = d.length >= 7 ? d.slice(0, 7) : "기타";
+      if (!monthBuckets.has(ym)) monthBuckets.set(ym, []);
+      monthBuckets.get(ym).push({ en, idx });
     }
-    box.addEventListener("click", () => openEditAwareDialogue(idx));
-    box.querySelector(".del-btn").addEventListener("click", (e) => {
-      e.stopPropagation();
-      awareEntries.splice(idx, 1); safeSet("nb_aware_v1", JSON.stringify(awareEntries)); renderAwareList(); renderTodos(); renderTimeline();
-    });
-    list.appendChild(box);
   });
+
+  if (thisWeekItems.length) {
+    const wkHead = document.createElement("div");
+    wkHead.style.cssText = "font-size:11px; font-weight:700; color:var(--muted); margin:2px 0 6px; display:flex; align-items:center; justify-content:space-between;";
+    wkHead.innerHTML = `<span>이번 주 (${thisWeekItems.length})</span>`;
+    list.appendChild(wkHead);
+    thisWeekItems.forEach(({ en, idx }) => list.appendChild(renderAwareItemBox(en, idx)));
+  }
+
+  const sortedMonths = Array.from(monthBuckets.keys()).sort((a, b) => b.localeCompare(a));
+  if (sortedMonths.length) {
+    const archHead = document.createElement("div");
+    archHead.style.cssText = "font-size:11px; font-weight:700; color:var(--muted); margin:10px 0 6px;";
+    archHead.textContent = "지난 기록 보관함";
+    list.appendChild(archHead);
+
+    sortedMonths.forEach((ym) => {
+      const items = monthBuckets.get(ym);
+      const isOpen = openAwareFolders.has(ym);
+      const label = ym.includes("-") ? `${ym.slice(0, 4)}년 ${Number(ym.slice(5, 7))}월` : ym;
+
+      const folderWrap = document.createElement("div");
+      folderWrap.style.cssText = "margin-bottom:6px;";
+
+      const folderBtn = document.createElement("button");
+      folderBtn.type = "button";
+      folderBtn.style.cssText = "width:100%; display:flex; align-items:center; justify-content:space-between; padding:8px 11px; border:1px solid var(--border); border-radius:10px; background:var(--surface); color:var(--text); font-size:12px; font-weight:700; cursor:pointer; font-family:inherit;";
+      folderBtn.innerHTML = `<span>📁 ${label} <span style="color:var(--muted); font-weight:600;">(${items.length}개)</span></span><span style="font-size:11px; color:var(--muted);">${isOpen ? "접기 ▴" : "펼치기 ▾"}</span>`;
+      folderBtn.addEventListener("click", () => {
+        if (openAwareFolders.has(ym)) openAwareFolders.delete(ym);
+        else openAwareFolders.add(ym);
+        renderAwareList();
+      });
+      folderWrap.appendChild(folderBtn);
+
+      if (isOpen) {
+        const inner = document.createElement("div");
+        inner.style.cssText = "padding:6px 0 2px 8px; border-left:2px solid var(--border); margin:4px 0 0 8px;";
+        items.forEach(({ en, idx }) => inner.appendChild(renderAwareItemBox(en, idx)));
+        folderWrap.appendChild(inner);
+      }
+      list.appendChild(folderWrap);
+    });
+  }
 }
 document.getElementById("addAwareEntryBtn").addEventListener("click", () => openAwareDialogue("오늘 하루"));
 
