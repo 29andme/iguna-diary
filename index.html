@@ -427,7 +427,11 @@
     background: var(--orange-soft); color: var(--orange);
     border: 1px solid var(--orange); border-radius: 6px;
     padding: 3px 8px; font-size: 11px; font-weight: 700;
-    cursor: pointer; font-family: inherit; transition: transform 0.12s;
+    cursor: pointer; font-family: inherit; transition: transform 0.12s, background 0.15s, color 0.15s, border-color 0.15s;
+  }
+  .btn-aware.is-empty {
+    background: transparent; color: var(--muted);
+    border-color: var(--border); font-weight: 600;
   }
   .btn-aware:hover { transform: scale(1.04); }
 
@@ -1597,10 +1601,23 @@ function renderTimeline(scrollToNow = false) {
     inp.style.flex = "1";
     inp.style.minWidth = "0";
 
+    const taskTitle = inp.value.trim() || `${hh}:00 할일`;
+    const timelineLinkedIdx = (typeof awareEntries !== "undefined")
+      ? awareEntries.findIndex(en => en.date === activeDay && en.plan && en.plan.trim() === taskTitle)
+      : -1;
+    const timelineHasAware = timelineLinkedIdx !== -1 && Boolean(
+      (awareEntries[timelineLinkedIdx].free && awareEntries[timelineLinkedIdx].free.trim()) ||
+      (awareEntries[timelineLinkedIdx].notice && awareEntries[timelineLinkedIdx].notice.trim()) ||
+      (awareEntries[timelineLinkedIdx].love && awareEntries[timelineLinkedIdx].love.trim()) ||
+      (awareEntries[timelineLinkedIdx].desire && awareEntries[timelineLinkedIdx].desire.trim())
+    );
+
     const btnAware = document.createElement("button");
     btnAware.type = "button";
     btnAware.textContent = "자각";
-    btnAware.style.cssText = `height:20px; border-radius:999px; padding:0 6px; font-size:10px; font-weight:700; cursor:pointer; font-family:inherit; display:${hasTxt ? "inline-flex" : "none"}; align-items:center; justify-content:center; border:1px solid var(--orange-soft); background:var(--orange-soft); color:var(--orange); white-space:nowrap; margin-right:4px; flex-shrink:0;`;
+    btnAware.style.cssText = timelineHasAware
+      ? `height:20px; border-radius:999px; padding:0 6px; font-size:10px; font-weight:700; cursor:pointer; font-family:inherit; display:${hasTxt ? "inline-flex" : "none"}; align-items:center; justify-content:center; border:1px solid var(--orange); background:var(--orange-soft); color:var(--orange); white-space:nowrap; margin-right:4px; flex-shrink:0;`
+      : `height:20px; border-radius:999px; padding:0 6px; font-size:10px; font-weight:600; cursor:pointer; font-family:inherit; display:${hasTxt ? "inline-flex" : "none"}; align-items:center; justify-content:center; border:1px solid var(--border); background:transparent; color:var(--muted); white-space:nowrap; margin-right:4px; flex-shrink:0;`;
     btnAware.addEventListener("click", () => {
       openAwareDialogue(inp.value.trim() || `${hh}:00 할일`);
     });
@@ -1830,13 +1847,23 @@ function renderTodos() {
       updateProgress();
     });
 
+    const linkedIdx = (typeof awareEntries !== "undefined")
+      ? awareEntries.findIndex(en => en.date === activeDay && en.plan && td.text && en.plan.trim() === td.text.trim())
+      : -1;
+    const todoHasAware = linkedIdx !== -1 && Boolean(
+      (awareEntries[linkedIdx].free && awareEntries[linkedIdx].free.trim()) ||
+      (awareEntries[linkedIdx].notice && awareEntries[linkedIdx].notice.trim()) ||
+      (awareEntries[linkedIdx].love && awareEntries[linkedIdx].love.trim()) ||
+      (awareEntries[linkedIdx].desire && awareEntries[linkedIdx].desire.trim())
+    );
+
     // 자각 대화 버튼 (이모티콘 없음)
     const awareBtn = document.createElement("button");
     awareBtn.type = "button";
-    awareBtn.className = "btn-aware";
+    awareBtn.className = todoHasAware ? "btn-aware" : "btn-aware is-empty";
     awareBtn.textContent = "자각";
     awareBtn.title = "계획을 실행하지 못했거나 주저될 때 내면과 대화하기";
-    awareBtn.addEventListener("click", () => openAwareDialogue(td.text || "오늘의 계획"));
+    awareBtn.addEventListener("click", () => openAwareDialogue((td.text || "").trim() || "오늘의 계획"));
 
     const del = document.createElement("button");
     del.className = "del-btn"; del.textContent = "×";
@@ -1854,9 +1881,6 @@ function renderTodos() {
     else item.append(cb, inp, awareBtn, del);
     tl.appendChild(item);
 
-    const linkedIdx = (typeof awareEntries !== "undefined")
-      ? awareEntries.findIndex(en => en.date === activeDay && en.plan && td.text && en.plan.trim() === td.text.trim())
-      : -1;
     if (linkedIdx !== -1) {
       const en = awareEntries[linkedIdx];
       const previewTxt = (en.free !== undefined ? en.free : (en.notice || "")).trim();
@@ -2225,6 +2249,7 @@ document.getElementById("saveAwareModalBtn").addEventListener("click", () => {
   document.getElementById("awareModal").classList.remove("open");
   renderAwareList();
   renderTodos();
+  renderTimeline();
   if (typeof showToast === "function") showToast("할일·자각에 바로 이어졌어요");
 });
 
@@ -2261,7 +2286,7 @@ function renderAwareList() {
     box.addEventListener("click", () => openEditAwareDialogue(idx));
     box.querySelector(".del-btn").addEventListener("click", (e) => {
       e.stopPropagation();
-      awareEntries.splice(idx, 1); safeSet("nb_aware_v1", JSON.stringify(awareEntries)); renderAwareList(); renderTodos();
+      awareEntries.splice(idx, 1); safeSet("nb_aware_v1", JSON.stringify(awareEntries)); renderAwareList(); renderTodos(); renderTimeline();
     });
     list.appendChild(box);
   });
