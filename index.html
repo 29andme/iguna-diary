@@ -902,6 +902,31 @@
     overscroll-behavior: contain;
     scroll-behavior: auto;
   }
+  .aware-chip-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-top: 5px;
+  }
+  .aware-chip {
+    padding: 5px 10px;
+    border-radius: 999px;
+    border: 1px solid var(--border);
+    background: var(--surface);
+    color: var(--text);
+    font-size: 11.5px;
+    font-weight: 600;
+    cursor: pointer;
+    font-family: inherit;
+    touch-action: manipulation;
+    transition: background 0.15s, border-color 0.15s, color 0.15s;
+  }
+  .aware-chip.active {
+    background: var(--orange-soft);
+    border-color: var(--orange);
+    color: var(--orange);
+    font-weight: 700;
+  }
   .aware-footer {
     position: sticky;
     bottom: -18px;
@@ -1138,11 +1163,11 @@
       <div class="card">
         <div class="card-head">
           <div>
-            <h3>✅ 오늘의 실행 & 내면 자각</h3>
-            <p class="sub">못 지킨 계획은 자책 대신 🌿 자각을 눌러보세요</p>
+            <h3>🪞 다시 바라볼 일</h3>
+            <p class="sub">시간표에서 멈춘 계획을 불러와 내 진짜 마음을 물어보세요</p>
           </div>
           <div style="display:flex; gap:6px; flex-wrap:wrap;">
-            <button class="btn btn-sm" id="importHoursBtn">📋 시간표 불러오기</button>
+            <button class="btn btn-sm" id="importHoursBtn">🪞 다시 바라볼 일 불러오기</button>
             <button class="btn btn-primary btn-sm" id="addTodoBtn">+ 할 일</button>
           </div>
         </div>
@@ -1157,7 +1182,7 @@
             <h3>🌿 나와의 대화</h3>
             <p class="sub">내 안의 마음에 귀 기울이고 안아주기</p>
           </div>
-          <button class="btn btn-sm" id="addAwareEntryBtn">+ 오늘 일지 추가</button>
+          <button class="btn btn-sm" id="addAwareEntryBtn">+ 메모 추가</button>
         </div>
         <div id="awareList"></div>
       </div>
@@ -1247,8 +1272,15 @@
     </p>
 
     <div style="padding:4px 0 8px; border-bottom:1px solid var(--border); margin-bottom:10px;">
-      <span style="font-size:11px; color:var(--muted); font-weight:700;">함께 떠올린 일</span>
-      <strong id="modalTodoTitle" style="display:block; font-size:14px; margin-top:3px;"></strong>
+      <span style="font-size:11px; color:var(--muted); font-weight:700;">함께 떠올린 일 (제목)</span>
+      <input type="text" id="modalTodoTitle" placeholder="제목을 적어 주세요" style="display:block; width:100%; box-sizing:border-box; font-size:14px; font-weight:700; margin-top:4px; padding:5px 8px; border:1px solid var(--border); border-radius:8px; background:var(--surface-2); color:var(--text); font-family:inherit; outline:none;" />
+      <div id="awareOriginRow" style="margin-top:8px;">
+        <span style="font-size:11px; color:var(--muted); font-weight:700;">이 일은 왜 적었을까요?</span>
+        <div class="aware-chip-row">
+          <button type="button" class="aware-chip" data-origin="want">💛 내가 진짜 원해서</button>
+          <button type="button" class="aware-chip" data-origin="should">😶 해야만 해서</button>
+        </div>
+      </div>
     </div>
 
     <div style="margin-bottom:10px; border:1px solid var(--border); border-radius:10px; background:var(--surface-2); overflow:hidden;">
@@ -1280,6 +1312,15 @@
       <div id="aiCoachText" style="font-size:11.5px; line-height:1.7; color:var(--text); white-space:pre-wrap; word-break:break-word;"></div>
       <div style="display:flex; justify-content:flex-end; margin-top:8px;">
         <button type="button" class="btn" id="aiCoachAppendBtn" style="display:none; font-size:11px; padding:4px 9px; touch-action:manipulation;">본문에 이어 쓰기</button>
+      </div>
+    </div>
+
+    <div id="awareNextRow" style="margin-top:10px; padding-top:8px; border-top:1px solid var(--border);">
+      <span style="font-size:11px; color:var(--muted); font-weight:700;">알아차린 뒤, 이 일은 어떻게 할까요? (선택)</span>
+      <div class="aware-chip-row">
+        <button type="button" class="aware-chip" data-next="keep">그대로 해보기</button>
+        <button type="button" class="aware-chip" data-next="edit">다른 행동·횟수로 바꾸기</button>
+        <button type="button" class="aware-chip" data-next="drop">이번엔 내려놓기</button>
       </div>
     </div>
 
@@ -2328,11 +2369,13 @@ document.getElementById("importHoursBtn").addEventListener("click", () => {
   ensureDay(activeDay);
   const data = daysData[activeDay];
   const hours = data.hours || {};
-  const existing = new Set((data.todos || []).map(t => t.text.trim()));
+  const statuses = data.hourStatus || {};
+  const existing = new Set((data.todos || []).map(t => stripRichTags(t.text).trim()));
   let added = 0;
   for (let h = 5; h <= 24; h++) {
     const hh = String(h).padStart(2, "0");
-    const txt = (hours[hh] || "").trim();
+    if (statuses[hh] === "O") continue;
+    const txt = stripRichTags(hours[hh] || "").trim();
     if (!txt) continue;
     const label = `${h === 24 ? "24:00" : hh + ":00"} ${txt}`;
     if (!existing.has(label) && !existing.has(txt)) {
@@ -2342,14 +2385,14 @@ document.getElementById("importHoursBtn").addEventListener("click", () => {
     }
   }
   if (added > 0) {
-    data.todos = data.todos.filter((t, idx) => t.text.trim() || idx === data.todos.length - 1);
+    data.todos = data.todos.filter((t, idx) => stripRichTags(t.text).trim() || idx === data.todos.length - 1);
     safeSet("nb_days_v1", JSON.stringify(daysData));
     renderTodos();
   }
   const btn = document.getElementById("importHoursBtn");
   const prev = btn.textContent;
-  btn.textContent = added > 0 ? `✅ ${added}건 불러옴` : "이미 모두 있어요";
-  setTimeout(() => { btn.textContent = prev; }, 1500);
+  btn.textContent = added > 0 ? `🪞 ${added}건 불러옴` : "모두 잘 실행했어요 ✨";
+  setTimeout(() => { btn.textContent = prev; }, 1600);
 });
 
 // ==================== 🌿 CORE: AWARENESS MODAL & JOURNAL ====================
@@ -2411,6 +2454,29 @@ document.getElementById("insertAwareTemplateBtn").addEventListener("click", () =
 
 let targetAwarePlanTitle = "";
 let editingAwareIdx = null;
+let selectedAwareOrigin = "";
+let selectedAwareNext = "";
+function syncAwareChoiceChips() {
+  document.querySelectorAll("#awareOriginRow .aware-chip").forEach((b) => {
+    b.classList.toggle("active", b.dataset.origin === selectedAwareOrigin);
+  });
+  document.querySelectorAll("#awareNextRow .aware-chip").forEach((b) => {
+    b.classList.toggle("active", b.dataset.next === selectedAwareNext);
+  });
+}
+document.querySelectorAll("#awareOriginRow .aware-chip").forEach((b) => {
+  b.addEventListener("click", () => {
+    selectedAwareOrigin = (selectedAwareOrigin === b.dataset.origin) ? "" : b.dataset.origin;
+    syncAwareChoiceChips();
+  });
+});
+document.querySelectorAll("#awareNextRow .aware-chip").forEach((b) => {
+  b.addEventListener("click", () => {
+    selectedAwareNext = (selectedAwareNext === b.dataset.next) ? "" : b.dataset.next;
+    syncAwareChoiceChips();
+  });
+});
+
 function openAwareDialogue(planTitle) {
   const existingIdx = awareEntries.findIndex(en => en.date === activeDay && en.plan && planTitle && en.plan.trim() === planTitle.trim());
   if (existingIdx !== -1) {
@@ -2419,7 +2485,10 @@ function openAwareDialogue(planTitle) {
   }
   editingAwareIdx = null;
   targetAwarePlanTitle = planTitle;
-  document.getElementById("modalTodoTitle").textContent = planTitle;
+  selectedAwareOrigin = "";
+  selectedAwareNext = "";
+  syncAwareChoiceChips();
+  document.getElementById("modalTodoTitle").value = planTitle;
   document.getElementById("modalAwareFree").value = "";
   setAwareGuideOpen(false);
   document.getElementById("saveAwareModalBtn").textContent = "저장하기";
@@ -2446,7 +2515,10 @@ function openEditAwareDialogue(idx) {
     freeBody = parts.join("\n");
   }
   targetAwarePlanTitle = planTitle;
-  document.getElementById("modalTodoTitle").textContent = planTitle;
+  selectedAwareOrigin = en.origin || "";
+  selectedAwareNext = en.nextChoice || "";
+  syncAwareChoiceChips();
+  document.getElementById("modalTodoTitle").value = planTitle;
   const ta = document.getElementById("modalAwareFree");
   ta.value = freeBody;
   setAwareGuideOpen(false);
@@ -2466,22 +2538,57 @@ document.getElementById("saveAwareModalBtn").addEventListener("click", () => {
     return;
   }
 
+  const editedPlanTitle = (document.getElementById("modalTodoTitle").value || "").trim() || targetAwarePlanTitle || "오늘 하루";
   if (editingAwareIdx !== null && awareEntries[editingAwareIdx]) {
     awareEntries[editingAwareIdx] = {
       date: awareEntries[editingAwareIdx].date,
-      plan: targetAwarePlanTitle,
-      free: freeVal
+      plan: editedPlanTitle,
+      free: freeVal,
+      origin: selectedAwareOrigin || undefined,
+      nextChoice: selectedAwareNext || undefined
     };
   } else {
-    awareEntries.unshift({ date: activeDay, plan: targetAwarePlanTitle, free: freeVal });
+    awareEntries.unshift({
+      date: activeDay,
+      plan: editedPlanTitle,
+      free: freeVal,
+      origin: selectedAwareOrigin || undefined,
+      nextChoice: selectedAwareNext || undefined
+    });
   }
   editingAwareIdx = null;
   safeSet("nb_aware_v1", JSON.stringify(awareEntries));
+
+  let toastMsg = "자각에 바로 이어졌어요";
+  if (selectedAwareNext === "drop" && daysData[activeDay] && Array.isArray(daysData[activeDay].todos)) {
+    const beforeLen = daysData[activeDay].todos.length;
+    daysData[activeDay].todos = daysData[activeDay].todos.filter(t => stripRichTags(t.text).trim() !== editedPlanTitle && stripRichTags(t.text).trim() !== targetAwarePlanTitle);
+    if (daysData[activeDay].todos.length !== beforeLen) {
+      safeSet("nb_days_v1", JSON.stringify(daysData));
+      toastMsg = "마음을 확인하고 가볍게 내려놓았어요";
+    }
+  } else if (selectedAwareNext === "edit") {
+    toastMsg = "이제 아래 목록에서 행동이나 횟수를 편하게 바꿔보세요";
+  }
+
   document.getElementById("awareModal").classList.remove("open");
   renderAwareList();
   renderTodos();
   renderTimeline();
-  if (typeof showToast === "function") showToast("자각에 바로 이어졌어요");
+  if (typeof showToast === "function") showToast(toastMsg);
+  if (selectedAwareNext === "edit") {
+    requestAnimationFrame(() => {
+      const rows = Array.from(document.querySelectorAll("#todoList .todo-item"));
+      const match = rows.find(r => {
+        const ed = r.querySelector(".rich-editable");
+        return ed && stripRichTags(ed.value).trim() === editedPlanTitle;
+      });
+      if (match) {
+        const ed = match.querySelector(".rich-editable");
+        if (ed) { ed.focus(); ed.scrollIntoView({ behavior: "smooth", block: "center" }); }
+      }
+    });
+  }
 });
 
 /* ===== ✨ AI 자각 코치 (Gemini) 시작 =====
@@ -2533,7 +2640,7 @@ document.getElementById("saveAwareModalBtn").addEventListener("click", () => {
       return;
     }
     const plan = (typeof targetAwarePlanTitle === "string" && targetAwarePlanTitle) ||
-      ((document.getElementById("modalTodoTitle") || {}).textContent || "").trim();
+      ((document.getElementById("modalTodoTitle") || {}).value || "").trim();
     setBusy(true);
     showMsg("잠시만요, 적어 주신 마음을 읽고 있어요…");
     try {
@@ -2617,7 +2724,7 @@ function renderAwareList() {
   if (!awareEntries.length) {
     const empty = document.createElement("div");
     empty.style.cssText = "font-size:12px; color:var(--muted); padding:10px 4px; text-align:center;";
-    empty.textContent = "아직 기록된 대화가 없어요. '+ 오늘 일지 추가'를 눌러 적어 보세요.";
+    empty.textContent = "아직 기록된 대화가 없어요. '+ 메모 추가'를 눌러 적어 보세요.";
     list.appendChild(empty);
     return;
   }
