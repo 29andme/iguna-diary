@@ -906,7 +906,11 @@
     border: none !important;
     box-shadow: none !important;
     outline: none !important;
-    overflow: hidden !important;
+    height: 200px !important;
+    min-height: 200px !important;
+    max-height: 200px !important;
+    resize: none !important;
+    overflow-y: auto !important;
   }
 
   /* Cloud Sync */
@@ -1239,8 +1243,7 @@
       </div>
     </div>
 
-    <textarea id="modalAwareFree" placeholder="지금 떠오르는 생각, 감정, 느낀 점을 무엇이든 자유롭게 적어 보세요." style="min-height:120px; width:100%; background:transparent; border:none; padding:6px 2px; font-family:inherit; font-size:11.5px; line-height:1.65; outline:none;"></textarea>
-    <div id="awareCaretPad" style="height:0px;"></div>
+    <textarea id="modalAwareFree" placeholder="지금 떠오르는 생각, 감정, 느낀 점을 무엇이든 자유롭게 적어 보세요." style="height:200px; width:100%; background:transparent; border:none; padding:6px 2px; font-family:inherit; font-size:11.5px; line-height:1.65; outline:none; resize:none; overflow-y:auto;"></textarea>
 
     <div class="aware-footer">
       <button type="button" class="btn btn-primary" id="saveAwareModalBtn">저장하기</button>
@@ -2198,109 +2201,7 @@ let awareEntries = JSON.parse(safeGet("nb_aware_v1", "null")) || [
 ];
 
 function autoResizeAwareFree() {
-  const ta = document.getElementById("modalAwareFree");
-  if (!ta) return;
-  ta.style.height = "auto";
-  ta.style.height = Math.max(120, ta.scrollHeight) + "px";
-}
-function getAwareCaretOffsetTop(ta) {
-  let mirror = document.getElementById("awareCaretMirror");
-  if (!mirror) {
-    mirror = document.createElement("div");
-    mirror.id = "awareCaretMirror";
-    mirror.setAttribute("aria-hidden", "true");
-    mirror.style.position = "fixed";
-    mirror.style.left = "-9999px";
-    mirror.style.top = "0";
-    mirror.style.visibility = "hidden";
-    mirror.style.pointerEvents = "none";
-    mirror.style.whiteSpace = "pre-wrap";
-    mirror.style.wordWrap = "break-word";
-    mirror.style.overflowWrap = "break-word";
-    document.body.appendChild(mirror);
-  }
-  const cs = window.getComputedStyle(ta);
-  mirror.style.width = ta.clientWidth + "px";
-  mirror.style.fontFamily = cs.fontFamily;
-  mirror.style.fontSize = cs.fontSize;
-  mirror.style.fontWeight = cs.fontWeight;
-  mirror.style.lineHeight = cs.lineHeight;
-  mirror.style.letterSpacing = cs.letterSpacing;
-  mirror.style.paddingTop = cs.paddingTop;
-  mirror.style.paddingRight = cs.paddingRight;
-  mirror.style.paddingBottom = "0px";
-  mirror.style.paddingLeft = cs.paddingLeft;
-  mirror.style.boxSizing = cs.boxSizing;
-
-  const pos = typeof ta.selectionStart === "number" ? ta.selectionStart : ta.value.length;
-  mirror.textContent = ta.value.slice(0, pos);
-  const marker = document.createElement("span");
-  marker.textContent = "\u200b";
-  mirror.appendChild(marker);
-  return marker.offsetTop;
-}
-let awareBlurTimer = null;
-function syncAwareViewportHeight() {
-  const modal = document.getElementById("awareModal");
-  if (!modal || !modal.classList.contains("open")) return;
-  const box = modal.querySelector(".modal-box");
-  const pad = document.getElementById("awareCaretPad");
-  const ta = document.getElementById("modalAwareFree");
-  if (!box) return;
-  const vv = window.visualViewport;
-  const vvHeight = vv ? vv.height : window.innerHeight;
-  box.style.maxHeight = Math.max(220, Math.round(vvHeight - 24)) + "px";
-  if (pad) {
-    pad.style.height = (ta && document.activeElement === ta)
-      ? Math.max(100, Math.round(vvHeight * 0.42)) + "px"
-      : "0px";
-  }
-}
-function centerAwareCaret() {
-  const modal = document.getElementById("awareModal");
-  if (!modal || !modal.classList.contains("open")) return;
-  const box = modal.querySelector(".modal-box");
-  const ta = document.getElementById("modalAwareFree");
-  if (!box || !ta || document.activeElement !== ta) return;
-  syncAwareViewportHeight();
-  const vv = window.visualViewport;
-  const vvHeight = vv ? vv.height : window.innerHeight;
-  const vvTop = vv ? vv.offsetTop : 0;
-  const caretInTa = getAwareCaretOffsetTop(ta);
-  const taRect = ta.getBoundingClientRect();
-  const boxRect = box.getBoundingClientRect();
-  const caretInBox = (taRect.top - boxRect.top) + box.scrollTop + caretInTa;
-  const targetViewportY = vvTop + vvHeight * 0.44;
-  const desiredScrollTop = caretInBox - (targetViewportY - boxRect.top);
-  box.scrollTop = Math.max(0, desiredScrollTop);
-}
-const modalAwareFreeEl = document.getElementById("modalAwareFree");
-modalAwareFreeEl.addEventListener("input", () => {
-  autoResizeAwareFree();
-  requestAnimationFrame(centerAwareCaret);
-});
-modalAwareFreeEl.addEventListener("focus", () => {
-  if (awareBlurTimer) { clearTimeout(awareBlurTimer); awareBlurTimer = null; }
-  syncAwareViewportHeight();
-  requestAnimationFrame(centerAwareCaret);
-  setTimeout(centerAwareCaret, 260);
-});
-modalAwareFreeEl.addEventListener("keyup", () => requestAnimationFrame(centerAwareCaret));
-modalAwareFreeEl.addEventListener("click", () => requestAnimationFrame(centerAwareCaret));
-modalAwareFreeEl.addEventListener("blur", () => {
-  awareBlurTimer = setTimeout(() => {
-    const pad = document.getElementById("awareCaretPad");
-    if (pad && document.activeElement !== modalAwareFreeEl) pad.style.height = "0px";
-  }, 180);
-});
-if (window.visualViewport) {
-  window.visualViewport.addEventListener("resize", () => {
-    syncAwareViewportHeight();
-    requestAnimationFrame(centerAwareCaret);
-  });
-  window.visualViewport.addEventListener("scroll", () => {
-    requestAnimationFrame(centerAwareCaret);
-  });
+  // 고정 높이(200px)에서 내부 스크롤로 동작
 }
 
 function setAwareGuideOpen(open) {
