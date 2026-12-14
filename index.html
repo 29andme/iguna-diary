@@ -4309,7 +4309,7 @@ async function syncPush() {
   try {
     const payload = nbBuildPayload();
     const size = JSON.stringify(payload).length;
-    if (size > 4500000) throw new Error("기록 용량이 너무 커요 (" + (Math.round(size / 1024 / 102.4) / 10) + "MB) — 이미지를 줄여 주세요");
+    if (size > 9000000) throw new Error("기록 용량이 너무 커요 (" + (Math.round(size / 1024 / 102.4) / 10) + "MB) — 이미지를 줄여 주세요");
     const res = await syncState.client.from("diary_sync").upsert({ user_id: syncState.user.id, payload: payload }, { onConflict: "user_id" });
     if (res && res.error) throw new Error(res.error.message || res.error.details || "저장 실패");
     ok = true;
