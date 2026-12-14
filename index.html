@@ -1147,35 +1147,42 @@
   </div>
 </div>
 
-<!-- 🌿 핵심 차별점: 미실행 자각 대화 모달 -->
+<!-- 🌿 핵심 차별점: 자각 메모 모달 -->
 <div class="modal-backdrop" id="awareModal">
   <div class="modal-box" style="max-height:88vh; overflow-y:auto;">
-    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
-      <strong style="font-size:15px; color:var(--orange);">🌿 실행하지 못한 나를 위한 자각 대화</strong>
+    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+      <strong style="font-size:15px; color:var(--orange);">🌿 지금 내 마음 기록하기</strong>
       <button class="del-btn" id="closeAwareModalBtn">×</button>
     </div>
     <p style="font-size:12.5px; color:var(--muted); margin:0 0 10px; line-height:1.45;">
-      "게으른 게 아니에요. 계획을 멈추게 한 이유는 내면 안에 있거든요.<br>
-      내 안의 어떤 마음(두려움, 완벽주의, 조급함, 피로)이 나를 붙잡았을까요?"
+      정해진 틀 없이, 지금 떠오르는 생각과 느낀 점을 무엇이든 편하게 적어 보세요.
     </p>
 
-    <div style="padding:4px 0 8px; border-bottom:1px solid var(--border); margin-bottom:12px;">
-      <span style="font-size:11px; color:var(--muted); font-weight:700;">자각할 계획</span>
+    <div style="padding:4px 0 8px; border-bottom:1px solid var(--border); margin-bottom:10px;">
+      <span style="font-size:11px; color:var(--muted); font-weight:700;">함께 떠올린 일</span>
       <strong id="modalTodoTitle" style="display:block; font-size:14px; margin-top:3px;"></strong>
     </div>
 
-    <label style="display:block; font-size:12px; font-weight:700; margin-bottom:4px; line-height:1.45;">1. 나는 지금 무슨 생각을 하고 있나요?<br><span style="font-weight:400; font-size:11.5px; color:var(--muted);">“나는 지금 ~라고 생각하고 있구나”</span></label>
-    <textarea id="modalAwareNotice" placeholder="나는 지금 ~라고 생각하고 있구나" style="min-height:72px; width:100%; margin-bottom:12px; background:transparent; border:none; border-bottom:1px solid var(--border); border-radius:0; padding:6px 2px; font-size:13px; line-height:1.55; outline:none;"></textarea>
+    <div style="margin-bottom:10px; border:1px solid var(--border); border-radius:10px; background:var(--surface-2); overflow:hidden;">
+      <button type="button" id="toggleAwareGuideBtn" style="width:100%; display:flex; justify-content:space-between; align-items:center; padding:8px 11px; background:transparent; border:none; color:var(--text); font-size:12px; font-weight:700; cursor:pointer; font-family:inherit; text-align:left;">
+        <span>💡 막힐 때 참고하는 자각 질문 (선택)</span>
+        <span id="awareGuideArrow" style="font-size:11px; color:var(--muted);">펼치기 ▾</span>
+      </button>
+      <div id="awareGuideBody" style="display:none; padding:2px 11px 10px; border-top:1px solid var(--border); font-size:12px; line-height:1.55; color:var(--text);">
+        <div style="margin-top:8px;"><strong>1. 나는 지금 무슨 생각을 하고 있나요?</strong><br><span style="color:var(--muted); font-size:11.5px;">“나는 지금 ~라고 생각하고 있구나”</span></div>
+        <div style="margin-top:6px;"><strong>2. 지금 나는 감정을 느끼고 있나요?</strong></div>
+        <div style="margin-top:6px;"><strong>3. 내가 진정으로 원하는 것은 무엇인가요?</strong></div>
+        <div style="margin-top:8px; display:flex; justify-content:flex-end;">
+          <button type="button" class="btn" id="insertAwareTemplateBtn" style="font-size:11px; padding:4px 9px;">질문 틀 본문에 넣기</button>
+        </div>
+      </div>
+    </div>
 
-    <label style="display:block; font-size:12px; font-weight:700; margin-bottom:4px; line-height:1.45;">2. 지금 나는 감정을 느끼고 있나요?</label>
-    <textarea id="modalAwareLove" placeholder="예: 불안함, 답답함, 서운함, 혹은 평온함 등 지금 느껴지는 감정을 적어보세요." style="min-height:72px; width:100%; margin-bottom:12px; background:transparent; border:none; border-bottom:1px solid var(--border); border-radius:0; padding:6px 2px; font-size:13px; line-height:1.55; outline:none;"></textarea>
-
-    <label style="display:block; font-size:12px; font-weight:700; margin-bottom:4px; line-height:1.45;">3. 내가 진정으로 원하는 것은 무엇인가요?</label>
-    <textarea id="modalAwareDesire" placeholder="예: 사실은 억지로 하기보다 내가 편한 흐름으로 가볍게 시작하고 싶었어." style="min-height:72px; width:100%; background:transparent; border:none; border-bottom:1px solid var(--border); border-radius:0; padding:6px 2px; font-size:13px; line-height:1.55; outline:none;"></textarea>
+    <textarea id="modalAwareFree" placeholder="지금 떠오르는 생각, 감정, 느낀 점을 무엇이든 자유롭게 적어 보세요." style="min-height:150px; width:100%; background:transparent; border:none; border-bottom:1px solid var(--border); border-radius:0; padding:6px 2px; font-size:16px; line-height:1.6; outline:none;"></textarea>
 
     <div style="display:flex; justify-content:flex-end; gap:8px; margin-top:12px;">
-      <button class="btn btn-primary" id="saveAwareModalBtn">🌿 자각일지에 저장하고 나를 안아주기</button>
-      <button class="btn" id="cancelAwareModalBtn">취소</button>
+      <button type="button" class="btn btn-primary" id="saveAwareModalBtn">저장하기</button>
+      <button type="button" class="btn" id="cancelAwareModalBtn">취소</button>
     </div>
   </div>
 </div>
@@ -2062,56 +2069,79 @@ let awareEntries = JSON.parse(safeGet("nb_aware_v1", "null")) || [
   }
 ];
 
+function setAwareGuideOpen(open) {
+  const body = document.getElementById("awareGuideBody");
+  const arrow = document.getElementById("awareGuideArrow");
+  if (!body || !arrow) return;
+  body.style.display = open ? "block" : "none";
+  arrow.textContent = open ? "접기 ▴" : "펼치기 ▾";
+}
+document.getElementById("toggleAwareGuideBtn").addEventListener("click", () => {
+  const body = document.getElementById("awareGuideBody");
+  setAwareGuideOpen(body.style.display === "none");
+});
+document.getElementById("insertAwareTemplateBtn").addEventListener("click", () => {
+  const ta = document.getElementById("modalAwareFree");
+  const tpl = "1. 나는 지금 ~라고 생각하고 있구나\n\n2. 지금 느껴지는 감정: \n\n3. 내가 진정으로 원하는 것: ";
+  ta.value = ta.value.trim() ? `${ta.value.trim()}\n\n${tpl}` : tpl;
+  ta.focus();
+});
+
 let targetAwarePlanTitle = "";
 let editingAwareIdx = null;
 function openAwareDialogue(planTitle) {
   editingAwareIdx = null;
   targetAwarePlanTitle = planTitle;
   document.getElementById("modalTodoTitle").textContent = planTitle;
-  document.getElementById("modalAwareNotice").value = "";
-  document.getElementById("modalAwareLove").value = "";
-  document.getElementById("modalAwareDesire").value = "";
-  document.getElementById("saveAwareModalBtn").textContent = "🌿 자각일지에 저장하고 나를 안아주기";
+  document.getElementById("modalAwareFree").value = "";
+  setAwareGuideOpen(false);
+  document.getElementById("saveAwareModalBtn").textContent = "저장하기";
   document.getElementById("awareModal").classList.add("open");
 }
 function openEditAwareDialogue(idx) {
   const en = awareEntries[idx];
   if (!en) return;
   editingAwareIdx = idx;
-  let planTitle = "오늘 하루";
-  let noticeBody = en.notice || "";
-  const m = noticeBody.match(/^\[(.+?)\s*자각\]\s*([\s\S]*)$/);
-  if (m) {
-    planTitle = m[1].trim() || "오늘 하루";
-    noticeBody = m[2] || "";
+  let planTitle = en.plan || "오늘 하루";
+  let freeBody = en.free !== undefined ? en.free : "";
+  if (en.free === undefined) {
+    let noticeBody = en.notice || "";
+    const m = noticeBody.match(/^\[(.+?)\s*자각\]\s*([\s\S]*)$/);
+    if (m) {
+      planTitle = m[1].trim() || "오늘 하루";
+      noticeBody = m[2] || "";
+    }
+    const parts = [];
+    if (noticeBody) parts.push(`• 생각: ${noticeBody}`);
+    if (en.love) parts.push(`• 감정: ${en.love}`);
+    if (en.desire) parts.push(`• 원하는 것: ${en.desire}`);
+    freeBody = parts.join("\n");
   }
   targetAwarePlanTitle = planTitle;
   document.getElementById("modalTodoTitle").textContent = planTitle;
-  document.getElementById("modalAwareNotice").value = noticeBody;
-  document.getElementById("modalAwareLove").value = en.love || "";
-  document.getElementById("modalAwareDesire").value = en.desire || "";
-  document.getElementById("saveAwareModalBtn").textContent = "🌿 수정 내용 저장하기";
+  document.getElementById("modalAwareFree").value = freeBody;
+  setAwareGuideOpen(false);
+  document.getElementById("saveAwareModalBtn").textContent = "수정 내용 저장하기";
   document.getElementById("awareModal").classList.add("open");
 }
 document.getElementById("closeAwareModalBtn").addEventListener("click", () => document.getElementById("awareModal").classList.remove("open"));
 document.getElementById("cancelAwareModalBtn").addEventListener("click", () => document.getElementById("awareModal").classList.remove("open"));
 
 document.getElementById("saveAwareModalBtn").addEventListener("click", () => {
-  const noticeVal = document.getElementById("modalAwareNotice").value.trim();
-  const loveVal = document.getElementById("modalAwareLove").value.trim();
-  const desireVal = document.getElementById("modalAwareDesire").value.trim();
-  const fullNotice = `[${targetAwarePlanTitle} 자각] ${noticeVal || "내 안에서 완벽해야 한다는 부담감과 두려움이 나를 멈추게 했구나."}`;
-  const fullLove = loveVal || "그런 마음이 올라온 나를 비난하지 않고 다정히 안아줄게. 괜찮아, 다시 한 걸음씩 하면 돼.";
+  const freeVal = document.getElementById("modalAwareFree").value.trim();
+  if (!freeVal) {
+    if (typeof showToast === "function") showToast("느낀 점을 편하게 한 줄만 적어 주세요");
+    return;
+  }
 
   if (editingAwareIdx !== null && awareEntries[editingAwareIdx]) {
     awareEntries[editingAwareIdx] = {
       date: awareEntries[editingAwareIdx].date,
-      notice: fullNotice,
-      love: fullLove,
-      desire: desireVal
+      plan: targetAwarePlanTitle,
+      free: freeVal
     };
   } else {
-    awareEntries.unshift({ date: activeDay, notice: fullNotice, love: fullLove, desire: desireVal });
+    awareEntries.unshift({ date: activeDay, plan: targetAwarePlanTitle, free: freeVal });
   }
   editingAwareIdx = null;
   safeSet("nb_aware_v1", JSON.stringify(awareEntries));
@@ -2126,18 +2156,30 @@ function renderAwareList() {
   awareEntries.slice(0, 4).forEach((en, idx) => {
     const box = document.createElement("div");
     box.style.cssText = "background:var(--surface-2); border-radius:10px; padding:10px 12px; margin-bottom:8px; cursor:pointer;";
-    const desireHtml = en.desire
-      ? `<div style="font-size:12px; color:var(--text); margin-top:4px;">• <strong>원하는 것:</strong> ${(en.desire||"").replace(/</g,"&lt;")}</div>`
-      : "";
-    box.innerHTML = `
-      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:4px;">
-        <span style="font-size:11px; font-weight:700; color:var(--orange);">📅 ${en.date} 자각</span>
-        <button class="del-btn" style="font-size:13px;">×</button>
-      </div>
-      <div style="font-size:12px; color:var(--text); margin-bottom:4px;">• <strong>생각:</strong> ${(en.notice||"").replace(/</g,"&lt;")}</div>
-      <div style="font-size:12px; color:var(--text);">• <strong>감정:</strong> ${(en.love||"").replace(/</g,"&lt;")}</div>
-      ${desireHtml}
-    `;
+    const esc = (s) => (s || "").replace(/</g, "&lt;");
+    if (en.free !== undefined) {
+      const planLabel = en.plan ? ` · ${esc(en.plan)}` : "";
+      box.innerHTML = `
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:4px;">
+          <span style="font-size:11px; font-weight:700; color:var(--orange);">📅 ${en.date}${planLabel}</span>
+          <button class="del-btn" style="font-size:13px;">×</button>
+        </div>
+        <div style="font-size:12.5px; color:var(--text); white-space:pre-wrap; line-height:1.55;">${esc(en.free)}</div>
+      `;
+    } else {
+      const desireHtml = en.desire
+        ? `<div style="font-size:12px; color:var(--text); margin-top:4px;">• <strong>원하는 것:</strong> ${esc(en.desire)}</div>`
+        : "";
+      box.innerHTML = `
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:4px;">
+          <span style="font-size:11px; font-weight:700; color:var(--orange);">📅 ${en.date} 자각</span>
+          <button class="del-btn" style="font-size:13px;">×</button>
+        </div>
+        <div style="font-size:12px; color:var(--text); margin-bottom:4px;">• <strong>생각:</strong> ${esc(en.notice)}</div>
+        <div style="font-size:12px; color:var(--text);">• <strong>감정:</strong> ${esc(en.love)}</div>
+        ${desireHtml}
+      `;
+    }
     box.addEventListener("click", () => openEditAwareDialogue(idx));
     box.querySelector(".del-btn").addEventListener("click", (e) => {
       e.stopPropagation();
