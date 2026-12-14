@@ -957,7 +957,7 @@
 <header class="top-bar">
   <div class="brand-group">
     <div class="brand-title">MIND DIARY</div>
-    <div class="brand-sub" id="headerDateStr">2026년 12월 11일 금요일 | 이구나 · 자각과 실행</div>
+    <div class="brand-sub" id="headerDateStr">2026년 12월 11일 금요일</div>
   </div>
   <div class="top-actions">
     <button class="btn btn-sm sync-btn" id="syncBtn" title="클라우드 동기화">☁️ 로그인</button>
@@ -1311,7 +1311,7 @@ const curHourStr = getNowKst().hourStr;
   const [y, m, d] = todayStr.split("-").map(Number);
   const wdays = ["일", "월", "화", "수", "목", "금", "토"];
   const w = wdays[new Date(Date.UTC(y, m - 1, d)).getUTCDay()];
-  el.textContent = `${y}년 ${m}월 ${d}일 ${w}요일 | 이구나 · 자각과 실행`;
+  el.textContent = `${y}년 ${m}월 ${d}일 ${w}요일`;
 })();
 
 // Themes & Fonts
