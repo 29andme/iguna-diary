@@ -862,6 +862,30 @@
     width: 100%; border-radius: 12px; border: 1px solid var(--border);
     margin: 10px 0 12px; display: block;
   }
+
+  /* Cloud Sync */
+  .sync-btn { display: inline-flex; align-items: center; gap: 5px; touch-action: manipulation; }
+  .sync-btn.state-saving { opacity: 0.72; }
+  .sync-btn.state-saved { border-color: var(--accent); color: var(--accent); }
+  .sync-btn.state-error { border-color: #C0392B; color: #C0392B; }
+  #syncModal { align-items: flex-start; padding-top: max(28px, 10vh); }
+  .sync-field {
+    width: 100%; padding: 10px 11px; border: 1px solid var(--border); border-radius: 10px;
+    background: var(--surface); color: var(--text); font-size: 14px; font-family: inherit;
+    outline: none; margin-bottom: 8px; box-sizing: border-box;
+  }
+  .sync-field:focus { border-color: var(--accent); }
+  .sync-msg { min-height: 16px; font-size: 11.5px; line-height: 1.45; margin: 2px 0 10px; color: var(--muted); }
+  .sync-msg.err { color: #C0392B; }
+  .sync-msg.ok { color: var(--accent); }
+  .sync-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+  .sync-actions .btn { flex: 1; min-width: 120px; justify-content: center; }
+  .sync-close {
+    border: none; background: transparent; color: var(--muted); font-size: 24px;
+    line-height: 1; padding: 0 4px; cursor: pointer; touch-action: manipulation; font-family: inherit;
+  }
+  .sync-user-email { font-size: 13.5px; font-weight: 700; word-break: break-all; }
+  .sync-hint { font-size: 11.5px; color: var(--muted); line-height: 1.55; }
 </style>
 </head>
 <body>
@@ -873,6 +897,7 @@
     <div class="brand-sub" id="headerDateStr">2026년 12월 11일 금요일 | 이구나 · 자각과 실행</div>
   </div>
   <div class="top-actions">
+    <button class="btn btn-sm sync-btn" id="syncBtn" title="클라우드 동기화">☁️ 로그인</button>
     <button class="btn btn-sm" id="makeCertBtn">📸 인증카드</button>
     <button class="btn btn-sm" id="toggleDecoBtn">🎨</button>
   </div>
@@ -1138,9 +1163,50 @@
   </div>
 </div>
 
+<!-- Cloud Sync Modal -->
+<div class="modal-backdrop" id="syncModal">
+  <div class="modal-box" style="max-width:380px;">
+    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
+      <strong style="font-size:15px; color:var(--orange);">☁️ MIND DIARY 클라우드</strong>
+      <button class="sync-close" id="syncCloseBtn" type="button" aria-label="닫기">×</button>
+    </div>
+
+    <div id="syncGuestView">
+      <p class="sync-hint" style="margin:0 0 12px;">
+        이메일과 비밀번호로 연결하면 기록이 클라우드에 자동 저장되고,<br>다른 기기에서도 이어서 쓸 수 있어요.
+      </p>
+      <input class="sync-field" id="syncEmail" type="email" inputmode="email" autocomplete="email" placeholder="이메일 (예: name@naver.com)">
+      <input class="sync-field" id="syncPassword" type="password" autocomplete="current-password" placeholder="비밀번호 (6자 이상)">
+      <div class="sync-msg" id="syncMsg"></div>
+      <div class="sync-actions">
+        <button class="btn btn-primary" id="syncSubmitBtn" type="button">로그인</button>
+        <button class="btn" id="syncModeBtn" type="button">회원가입</button>
+      </div>
+      <p class="sync-hint" style="margin-top:12px;">
+        처음이시면 <strong>회원가입</strong>을 눌러 이메일과 6자 이상 비밀번호만 넣어 주세요. 가입하면 바로 연결돼요.
+      </p>
+    </div>
+
+    <div id="syncUserView" style="display:none;">
+      <div class="sync-user-email" id="syncUserEmail"></div>
+      <div class="sync-hint" id="syncStatusText" style="margin:6px 0 14px;">☁️ 클라우드와 연결됐어요</div>
+      <div class="sync-actions">
+        <button class="btn" id="syncNowBtn" type="button">지금 동기화</button>
+        <button class="btn" id="syncLogoutBtn" type="button">로그아웃</button>
+      </div>
+      <p class="sync-hint" style="margin-top:12px;">
+        로그아웃해도 이 브라우저의 기록은 그대로 남아요. 다만 로그아웃 상태에서는 클라우드에 저장되지 않아요.
+      </p>
+    </div>
+  </div>
+</div>
+
+<!-- Supabase JS (v2) — 네트워크가 막힌 환경에서는 로드되지 않아도 앱은 그대로 동작 -->
+<script async src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+
 <script>
 function safeGet(k, fb) { try { return localStorage.getItem(k) ?? fb; } catch (e) { return fb; } }
-function safeSet(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
+function safeSet(k, v) { try { localStorage.setItem(k, v); } catch (e) {} if (typeof window.__nbSyncTouch === "function") { try { window.__nbSyncTouch(k); } catch (e) {} } }
 
 function getNowKst() {
   const kst = new Date(Date.now() + 9 * 3600 * 1000);
@@ -4132,6 +4198,354 @@ renderAllDay();
 renderAwareList();
 renderHouse();
 handleMobileTab("month");
+
+/* ===== ☁️ Cloud Sync (Supabase) ===== */
+const SYNC_URL = "https://akefdukmhhrqlqbecngk.supabase.co";
+const SYNC_KEY = "sb_publishable_LpCtCX2Jk2W8a6m9U41X7g_za7pDYV7";
+
+const syncState = { client: null, user: null, mode: "signin", timer: null, savedTimer: null, pushing: false, pending: false };
+
+function syncAvailable() {
+  return (typeof window.supabase !== "undefined") && window.supabase && (typeof window.supabase.createClient === "function");
+}
+
+function syncReadRaw(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
+function syncWriteRaw(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
+
+function nbCollectKeys() {
+  const out = [];
+  try {
+    for (let i = 0; i < localStorage.length; i++) {
+      const k = localStorage.key(i);
+      if (!k) continue;
+      if (k.indexOf("nb_") !== 0) continue;
+      if (k.indexOf("nbsync") === 0) continue;
+      out.push(k);
+    }
+  } catch (e) {}
+  return out.sort();
+}
+
+function nbBuildPayload() {
+  const data = {};
+  nbCollectKeys().forEach(k => {
+    const v = syncReadRaw(k);
+    if (typeof v === "string") data[k] = v;
+  });
+  return { v: 1, savedAt: new Date().toISOString(), data: data };
+}
+
+function nbApplyPayload(p) {
+  if (!p || typeof p !== "object" || !p.data || typeof p.data !== "object") return 0;
+  let changed = 0;
+  Object.keys(p.data).forEach(k => {
+    if (k.indexOf("nb_") !== 0 || k.indexOf("nbsync") === 0) return;
+    const v = p.data[k];
+    if (typeof v !== "string") return;
+    if (syncReadRaw(k) === v) return;
+    syncWriteRaw(k, v);
+    changed++;
+  });
+  return changed;
+}
+
+function syncBtnEl() { return document.getElementById("syncBtn"); }
+function syncSetBtn(label, cls) {
+  const b = syncBtnEl();
+  if (!b) return;
+  b.classList.remove("state-saving", "state-saved", "state-error");
+  if (cls) b.classList.add(cls);
+  b.textContent = label;
+}
+function syncUserLabel() {
+  if (!syncState.user) return "☁️ 로그인";
+  const email = syncState.user.email || "";
+  let name = email.split("@")[0] || "동기화";
+  if (name.length > 9) name = name.slice(0, 9) + "…";
+  return "☁️ " + name;
+}
+function syncSay(text, kind) {
+  const el = document.getElementById("syncMsg");
+  if (!el) return;
+  el.textContent = text || "";
+  el.className = "sync-msg" + (kind ? " " + kind : "");
+}
+function syncStatusText(text) {
+  const el = document.getElementById("syncStatusText");
+  if (el) el.textContent = text;
+}
+function syncNowTimeStr() {
+  const d = new Date();
+  return String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0") + ":" + String(d.getSeconds()).padStart(2, "0");
+}
+function syncErrKo(msg) {
+  const m = String(msg || "");
+  if (/Invalid login credentials/i.test(m)) return "이메일이나 비밀번호가 맞지 않아요";
+  if (/User already registered/i.test(m)) return "이미 가입된 이메일이에요. 로그인해 주세요";
+  if (/Password should be at least/i.test(m)) return "비밀번호가 너무 짧아요 (6자 이상)";
+  if (/invalid format|Unable to validate email/i.test(m)) return "이메일 형식을 확인해 주세요";
+  if (/Failed to fetch|NetworkError|Load failed/i.test(m)) return "네트워크 연결을 확인해 주세요";
+  if (/rate limit|too many/i.test(m)) return "잠시 후 다시 시도해 주세요 (요청이 너무 많아요)";
+  return m || "다시 시도해 주세요";
+}
+
+/* 자동 저장 (디바운스 1초) */
+function syncSchedule() {
+  if (!syncState.client || !syncState.user) return;
+  syncWriteRaw("nbsync_dirty", "1");
+  syncSetBtn("☁️ 저장 중…", "state-saving");
+  syncStatusText("☁️ 저장 중…");
+  clearTimeout(syncState.timer);
+  syncState.timer = setTimeout(syncPush, 1000);
+}
+
+async function syncPush() {
+  if (!syncState.client || !syncState.user) return;
+  if (syncState.pushing) { syncState.pending = true; return; }
+  syncState.pushing = true;
+  syncState.timer = null;
+  let ok = false;
+  let errMsg = "";
+  try {
+    const payload = nbBuildPayload();
+    const size = JSON.stringify(payload).length;
+    if (size > 4500000) throw new Error("기록 용량이 너무 커요 (" + (Math.round(size / 1024 / 102.4) / 10) + "MB) — 이미지를 줄여 주세요");
+    const res = await syncState.client.from("diary_sync").upsert({ user_id: syncState.user.id, payload: payload }, { onConflict: "user_id" });
+    if (res && res.error) throw new Error(res.error.message || res.error.details || "저장 실패");
+    ok = true;
+  } catch (e) {
+    errMsg = (e && e.message) ? e.message : String(e);
+  }
+  syncState.pushing = false;
+  if (ok) {
+    try { localStorage.removeItem("nbsync_dirty"); } catch (e) {}
+    syncSetBtn("☁️ 저장됨", "state-saved");
+    syncStatusText("☁️ 마지막 저장 " + syncNowTimeStr());
+    syncState.pending = false;
+    clearTimeout(syncState.savedTimer);
+    syncState.savedTimer = setTimeout(function () {
+      if (!syncState.pushing && !syncState.timer) syncSetBtn(syncUserLabel(), "");
+    }, 2200);
+  } else {
+    syncSetBtn("☁️ 저장 실패", "state-error");
+    syncStatusText("저장 실패: " + errMsg);
+    if (syncState.pending) {
+      syncState.pending = false;
+      setTimeout(syncPush, 5000);
+    }
+  }
+}
+
+async function syncFetchRow() {
+  const res = await syncState.client.from("diary_sync").select("payload, updated_at").eq("user_id", syncState.user.id).maybeSingle();
+  if (res && res.error) throw new Error(res.error.message || "불러오기 실패");
+  return res ? res.data : null;
+}
+
+/* 로그인/부팅 후: 클라우드가 비어 있으면 이 기기 기록을 올리고, 있으면 내려받는다 */
+async function syncReconcile(opts) {
+  if (!syncState.client || !syncState.user) return "guest";
+  let row = null;
+  try {
+    row = await syncFetchRow();
+  } catch (e) {
+    syncSetBtn("☁️ 연결 오류", "state-error");
+    syncStatusText("연결 오류: " + syncErrKo(e && e.message));
+    return "error";
+  }
+  const cloudData = (row && row.payload && row.payload.data) ? row.payload.data : null;
+  const cloudKeys = cloudData ? Object.keys(cloudData).filter(k => k.indexOf("nb_") === 0) : [];
+  const dirty = syncReadRaw("nbsync_dirty") === "1";
+
+  if (cloudKeys.length === 0) {
+    if (!(opts && opts.silent)) syncStatusText("☁️ 이 기기의 기록을 클라우드에 올리는 중…");
+    await syncPush();
+    return "uploaded";
+  }
+  if (dirty) {
+    await syncPush();
+    return "pushed";
+  }
+  const changed = nbApplyPayload(row.payload);
+  if (changed > 0) {
+    syncSetBtn("☁️ 불러오는 중…", "state-saving");
+    syncStatusText("☁️ 클라우드 기록을 불러오는 중…");
+    location.reload();
+    return "reloaded";
+  }
+  syncSetBtn(syncUserLabel(), "");
+  syncStatusText("☁️ 클라우드와 연결됐어요");
+  return "synced";
+}
+
+function syncRenderAuth() {
+  const guest = document.getElementById("syncGuestView");
+  const user = document.getElementById("syncUserView");
+  if (guest && user) {
+    if (syncState.user) {
+      guest.style.display = "none";
+      user.style.display = "block";
+      const em = document.getElementById("syncUserEmail");
+      if (em) em.textContent = syncState.user.email || "";
+    } else {
+      guest.style.display = "block";
+      user.style.display = "none";
+    }
+  }
+  syncSetBtn(syncUserLabel(), "");
+}
+
+function syncOpenModal() {
+  const modal = document.getElementById("syncModal");
+  if (!modal) return;
+  if (!syncAvailable()) {
+    showToast("지금은 클라우드에 연결할 수 없어요 · 기록은 이 기기에 저장돼요");
+    return;
+  }
+  syncSay("", "");
+  syncRenderAuth();
+  modal.classList.add("open");
+}
+function syncCloseModal() {
+  const modal = document.getElementById("syncModal");
+  if (modal) modal.classList.remove("open");
+}
+
+async function syncDoAuth() {
+  if (!syncState.client) { syncSay("클라우드에 연결할 수 없어요", "err"); return; }
+  const emailEl = document.getElementById("syncEmail");
+  const pwEl = document.getElementById("syncPassword");
+  const btn = document.getElementById("syncSubmitBtn");
+  const email = ((emailEl && emailEl.value) || "").trim();
+  const pw = (pwEl && pwEl.value) || "";
+  if (email.indexOf("@") < 1 || email.indexOf(".") < 0) { syncSay("이메일을 정확히 넣어 주세요", "err"); return; }
+  if (pw.length < 6) { syncSay("비밀번호는 6자 이상이어야 해요", "err"); return; }
+  if (btn) btn.disabled = true;
+  const signingIn = syncState.mode === "signin";
+  syncSay(signingIn ? "로그인 중…" : "가입 중…", "");
+  try {
+    const res = signingIn
+      ? await syncState.client.auth.signInWithPassword({ email: email, password: pw })
+      : await syncState.client.auth.signUp({ email: email, password: pw });
+    if (res && res.error) throw new Error(res.error.message || "인증 오류");
+    const session = res && res.data ? res.data.session : null;
+    if (!session) {
+      syncSay("가입 요청이 접수됐어요. 메일 확인 링크가 필요할 수 있어요.", "ok");
+      if (btn) btn.disabled = false;
+      return;
+    }
+    syncState.user = session.user;
+    if (pwEl) pwEl.value = "";
+    syncRenderAuth();
+    syncSay("연결됐어요. 기록을 확인하는 중…", "ok");
+    const result = await syncReconcile({ silent: false });
+    if (result === "reloaded" || result === "error") { if (btn) btn.disabled = false; return; }
+    syncCloseModal();
+    showToast("☁️ 클라우드에 연결됐어요");
+  } catch (e) {
+    syncSay(syncErrKo(e && e.message), "err");
+  }
+  if (btn) btn.disabled = false;
+}
+
+async function syncLogout() {
+  if (!syncState.client) return;
+  try { await syncState.client.auth.signOut(); } catch (e) {}
+  syncState.user = null;
+  try { localStorage.removeItem("nbsync_dirty"); } catch (e) {}
+  syncRenderAuth();
+  syncStatusText("로그아웃했어요");
+  syncCloseModal();
+  showToast("로그아웃했어요 · 기록은 이 기기에 남아 있어요");
+}
+
+function syncSetMode(mode) {
+  syncState.mode = mode;
+  const submit = document.getElementById("syncSubmitBtn");
+  const toggle = document.getElementById("syncModeBtn");
+  if (submit) submit.textContent = mode === "signin" ? "로그인" : "회원가입";
+  if (toggle) toggle.textContent = mode === "signin" ? "회원가입" : "로그인";
+  syncSay("", "");
+}
+
+function syncWireEvents() {
+  const btn = syncBtnEl();
+  if (btn) btn.addEventListener("click", syncOpenModal);
+  const closeBtn = document.getElementById("syncCloseBtn");
+  if (closeBtn) closeBtn.addEventListener("click", syncCloseModal);
+  const modal = document.getElementById("syncModal");
+  if (modal) modal.addEventListener("click", function (e) { if (e.target && e.target.id === "syncModal") syncCloseModal(); });
+  const submit = document.getElementById("syncSubmitBtn");
+  if (submit) submit.addEventListener("click", syncDoAuth);
+  const toggle = document.getElementById("syncModeBtn");
+  if (toggle) toggle.addEventListener("click", function () { syncSetMode(syncState.mode === "signin" ? "signup" : "signin"); });
+  const pw = document.getElementById("syncPassword");
+  if (pw) pw.addEventListener("keydown", function (e) { if (e.key === "Enter") { e.preventDefault(); syncDoAuth(); } });
+  const em = document.getElementById("syncEmail");
+  if (em) em.addEventListener("keydown", function (e) { if (e.key === "Enter") { e.preventDefault(); syncDoAuth(); } });
+  const nowBtn = document.getElementById("syncNowBtn");
+  if (nowBtn) nowBtn.addEventListener("click", async function () {
+    syncStatusText("☁️ 동기화 확인 중…");
+    const r = await syncReconcile({ silent: false });
+    if (r === "synced") { showToast("☁️ 이미 최신 상태예요"); }
+  });
+  const outBtn = document.getElementById("syncLogoutBtn");
+  if (outBtn) outBtn.addEventListener("click", syncLogout);
+
+  document.addEventListener("visibilitychange", function () {
+    if (document.visibilityState === "hidden" && syncState.timer) {
+      clearTimeout(syncState.timer);
+      syncState.timer = null;
+      syncPush();
+    }
+  });
+}
+
+/* 라이브러리 로드 대기 (최대 10초) — 없으면 로컬 저장만으로 조용히 동작 */
+async function syncWaitLib(maxMs) {
+  const t0 = Date.now();
+  while (!syncAvailable() && (Date.now() - t0) < maxMs) {
+    await new Promise(r => setTimeout(r, 200));
+  }
+  return syncAvailable();
+}
+
+async function syncBoot() {
+  syncWireEvents();
+  const loaded = await syncWaitLib(10000);
+  if (!loaded) { syncSetBtn("☁️ 오프라인", ""); return; }
+  try {
+    syncState.client = window.supabase.createClient(SYNC_URL, SYNC_KEY, {
+      auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: false, storageKey: "nbsync_auth" }
+    });
+  } catch (e) {
+    syncSetBtn("☁️ 오프라인", "");
+    return;
+  }
+  window.__nbSyncTouch = syncSchedule;
+  let session = null;
+  try {
+    const r = await syncState.client.auth.getSession();
+    session = (r && r.data) ? r.data.session : null;
+  } catch (e) {}
+  if (session && session.user) {
+    syncState.user = session.user;
+    syncRenderAuth();
+    await syncReconcile({ silent: true });
+  } else {
+    syncRenderAuth();
+  }
+  syncState.client.auth.onAuthStateChange(function (evt, s) {
+    if (evt === "SIGNED_OUT") {
+      syncState.user = null;
+      syncRenderAuth();
+    } else if (evt === "TOKEN_REFRESHED" && s && s.user) {
+      syncState.user = s.user;
+    }
+  });
+}
+
+syncBoot();
 </script>
 <div class="toast-msg" id="toastMsg"></div>
 </body>
