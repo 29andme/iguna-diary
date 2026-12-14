@@ -1300,18 +1300,27 @@
 
     <div contenteditable="true" id="modalAwareFree" class="rich-editable" data-placeholder="지금 떠오르는 생각, 감정, 느낀 점을 무엇이든 자유롭게 적어 보세요." style="height:200px; width:100%; background:transparent; border:none; padding:6px 2px; font-family:inherit; font-size:11.5px; line-height:1.65; outline:none; overflow-y:auto;"></div>
 
-    <!-- ✨ AI 자각 코치 (Gemini) — 이 마크업과 스크립트의 AI_COACH 모듈만 지우면 원래대로 돌아갑니다 -->
+    <!-- 💬 내 마음 물어보기 (Gemini 멀티턴 대화) — 이 마크업과 스크립트의 AI_COACH 모듈만 지우면 원래대로 돌아갑니다 -->
     <div id="aiCoachBar" style="display:flex; justify-content:flex-end; margin-top:8px;">
-      <button type="button" class="btn" id="aiCoachBtn" style="font-size:11.5px; padding:5px 11px; touch-action:manipulation;">✨ AI 코치 질문 받기</button>
+      <button type="button" class="btn" id="aiCoachToggleBtn" style="font-size:11.5px; padding:5px 11px; touch-action:manipulation;">💬 내 마음 물어보기</button>
     </div>
     <div id="aiCoachBox" style="display:none; margin-top:8px; border:1px solid var(--border); border-radius:10px; background:var(--surface-2); padding:10px 12px;">
-      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:5px;">
-        <span style="font-size:11px; font-weight:700; color:var(--orange);">✨ 이구나 코치</span>
-        <button type="button" id="aiCoachCloseBtn" aria-label="코치 답변 닫기" style="background:none; border:none; color:var(--muted); font-size:15px; line-height:1; cursor:pointer; padding:0 2px;">×</button>
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
+        <span style="font-size:11px; font-weight:700; color:var(--orange);">🪞 내 마음 거울</span>
+        <div style="display:flex; align-items:center; gap:8px;">
+          <button type="button" id="aiCoachClearBtn" style="display:none; background:none; border:none; color:var(--muted); font-size:10.5px; cursor:pointer; padding:0 2px;">새 대화</button>
+          <button type="button" id="aiCoachCloseBtn" aria-label="대화 창 닫기" style="background:none; border:none; color:var(--muted); font-size:15px; line-height:1; cursor:pointer; padding:0 2px;">×</button>
+        </div>
       </div>
-      <div id="aiCoachText" style="font-size:11.5px; line-height:1.7; color:var(--text); white-space:pre-wrap; word-break:break-word;"></div>
-      <div style="display:flex; justify-content:flex-end; margin-top:8px;">
-        <button type="button" class="btn" id="aiCoachAppendBtn" style="display:none; font-size:11px; padding:4px 9px; touch-action:manipulation;">본문에 이어 쓰기</button>
+      <div id="aiCoachThread" style="display:none; max-height:190px; overflow-y:auto; display:flex; flex-direction:column; gap:6px; margin-bottom:8px; padding-right:2px;"></div>
+      <div id="aiCoachText" style="display:none; font-size:11.5px; line-height:1.65; color:var(--muted); white-space:pre-wrap; word-break:break-word; margin-bottom:6px;"></div>
+      <div style="display:flex; gap:6px; align-items:center;">
+        <input type="text" id="aiCoachQuestionInput" placeholder="궁금한 내 마음을 물어보거나 이어서 답해 보세요" style="flex:1; min-width:0; font-size:11.5px; padding:6px 9px; border:1px solid var(--border); border-radius:8px; background:var(--surface); color:var(--text); outline:none;">
+        <button type="button" class="btn" id="aiCoachBtn" style="font-size:11.5px; padding:6px 11px; white-space:nowrap; flex-shrink:0; touch-action:manipulation;">보내기</button>
+      </div>
+      <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-top:6px;">
+        <span style="font-size:10.5px; color:var(--muted);">비워 두고 눌러도 지금 적은 글에서 마음을 비춰 볼 수 있어요.</span>
+        <button type="button" class="btn" id="aiCoachAppendBtn" style="display:none; font-size:11px; padding:4px 9px; white-space:nowrap; flex-shrink:0; touch-action:manipulation;">본문에 이어 쓰기</button>
       </div>
     </div>
 
@@ -2591,19 +2600,24 @@ document.getElementById("saveAwareModalBtn").addEventListener("click", () => {
   }
 });
 
-/* ===== ✨ AI 자각 코치 (Gemini) 시작 =====
+/* ===== 💬 내 마음 물어보기 (Gemini 멀티턴 대화) 시작 =====
    #aiCoachBar / #aiCoachBox 마크업과 이 모듈만 지우면 기능이 깔끔하게 빠집니다. */
 (function setupAiCoach() {
   const AI_COACH_URL = "https://akefdukmhhrqlqbecngk.supabase.co/functions/v1/ai-coach";
-  const btn = document.getElementById("aiCoachBtn");
+  const toggleBtn = document.getElementById("aiCoachToggleBtn");
   const box = document.getElementById("aiCoachBox");
+  const threadEl = document.getElementById("aiCoachThread");
   const out = document.getElementById("aiCoachText");
+  const qInput = document.getElementById("aiCoachQuestionInput");
+  const btn = document.getElementById("aiCoachBtn");
   const appendBtn = document.getElementById("aiCoachAppendBtn");
+  const clearBtn = document.getElementById("aiCoachClearBtn");
   const closeBtn = document.getElementById("aiCoachCloseBtn");
   const modal = document.getElementById("awareModal");
-  if (!btn || !box || !out || !appendBtn) return;
+  if (!btn || !box || !out || !appendBtn || !toggleBtn || !threadEl) return;
 
-  const LABEL = "✨ AI 코치 질문 받기";
+  const LABEL = "보내기";
+  let chatHistory = []; // [{ role: "user"|"model", text: string }]
   let lastReply = "";
   let busy = false;
 
@@ -2613,60 +2627,125 @@ document.getElementById("saveAwareModalBtn").addEventListener("click", () => {
     return el ? stripRichTags(el.value).trim() : "";
   };
 
-  function showMsg(msg, color) {
-    box.style.display = "block";
-    out.textContent = msg;
+  function showStatus(msg, color) {
+    out.style.display = msg ? "block" : "none";
+    out.textContent = msg || "";
     out.style.color = color || "var(--muted)";
-    appendBtn.style.display = "none";
   }
+
+  function renderThread() {
+    threadEl.innerHTML = "";
+    if (!chatHistory.length) {
+      threadEl.style.display = "none";
+      if (clearBtn) clearBtn.style.display = "none";
+      appendBtn.style.display = "none";
+      return;
+    }
+    threadEl.style.display = "flex";
+    if (clearBtn) clearBtn.style.display = "inline-block";
+    chatHistory.forEach((turn) => {
+      const bubble = document.createElement("div");
+      const isUser = turn.role === "user";
+      bubble.style.cssText = isUser
+        ? "align-self:flex-end; max-width:86%; background:var(--surface); border:1px solid var(--border); border-radius:10px 10px 2px 10px; padding:7px 10px; font-size:11.5px; line-height:1.55; color:var(--text); white-space:pre-wrap; word-break:break-word;"
+        : "align-self:flex-start; max-width:92%; background:rgba(255,159,67,0.08); border:1px solid rgba(255,159,67,0.25); border-radius:10px 10px 10px 2px; padding:8px 10px; font-size:11.5px; line-height:1.65; color:var(--text); white-space:pre-wrap; word-break:break-word;";
+      bubble.textContent = turn.text;
+      threadEl.appendChild(bubble);
+    });
+    threadEl.scrollTop = threadEl.scrollHeight;
+    appendBtn.style.display = lastReply ? "inline-flex" : "none";
+  }
+
   function setBusy(on) {
     busy = on;
     btn.disabled = on;
     btn.style.opacity = on ? "0.6" : "1";
-    btn.textContent = on ? "✨ 코치가 글을 읽는 중…" : LABEL;
-  }
-  function resetCoachBox() {
-    lastReply = "";
-    if (box) box.style.display = "none";
-    out.textContent = "";
-    appendBtn.style.display = "none";
+    btn.textContent = on ? "읽는 중…" : LABEL;
   }
 
-  btn.addEventListener("click", async () => {
+  function resetCoachBox() {
+    chatHistory = [];
+    lastReply = "";
+    box.style.display = "none";
+    if (qInput) qInput.value = "";
+    showStatus("");
+    renderThread();
+  }
+
+  toggleBtn.addEventListener("click", () => {
+    const open = box.style.display === "none";
+    box.style.display = open ? "block" : "none";
+    if (open && qInput) {
+      setTimeout(() => qInput.focus(), 40);
+    }
+  });
+
+  if (clearBtn) {
+    clearBtn.addEventListener("click", () => {
+      chatHistory = [];
+      lastReply = "";
+      showStatus("");
+      renderThread();
+      if (qInput) qInput.focus();
+    });
+  }
+
+  async function askMind() {
     if (busy) return;
     const text = memoText();
-    if (!text) {
-      showMsg("먼저 떠오르는 생각이나 기분을 한 줄만 적어 보세요!", "var(--orange)");
+    const question = qInput ? qInput.value.trim() : "";
+    if (!text && !question && !chatHistory.length) {
+      showStatus("지금 떠오르는 생각이나 궁금한 질문을 한 줄만 적어 보세요!", "var(--orange)");
       return;
     }
     const plan = (typeof targetAwarePlanTitle === "string" && targetAwarePlanTitle) ||
       ((document.getElementById("modalTodoTitle") || {}).value || "").trim();
+    const userDisplay = question || "지금 적은 내 마음을 비춰 봐 주세요.";
+    const prevHistory = chatHistory.slice(-10);
+
+    chatHistory.push({ role: "user", text: userDisplay });
+    if (qInput) qInput.value = "";
+    renderThread();
     setBusy(true);
-    showMsg("잠시만요, 적어 주신 마음을 읽고 있어요…");
+    showStatus("잠시만요, 적어 주신 마음을 차분히 살펴보고 있어요…");
+
     try {
       const res = await fetch(AI_COACH_URL, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ text, plan })
+        body: JSON.stringify({ text, plan, question, history: prevHistory })
       });
       let data = null;
       try { data = await res.json(); } catch (_) {}
       if (!res.ok || !data) throw new Error("bad response");
       if (!data.reply) {
-        showMsg(data.error || "코치가 지금은 답하지 못했어요. 잠시 뒤 다시 시도해 주세요.", "var(--orange)");
+        chatHistory.pop();
+        renderThread();
+        showStatus(data.error || "지금은 답하지 못했어요. 잠시 뒤 다시 시도해 주세요.", "var(--orange)");
         return;
       }
       lastReply = String(data.reply).trim();
-      box.style.display = "block";
-      out.textContent = lastReply;
-      out.style.color = "var(--text)";
-      appendBtn.style.display = "inline-flex";
+      chatHistory.push({ role: "model", text: lastReply });
+      showStatus("");
+      renderThread();
     } catch (e) {
-      showMsg("코치에게 연결하지 못했어요. 잠시 뒤 다시 시도해 주세요.", "var(--orange)");
+      chatHistory.pop();
+      renderThread();
+      showStatus("연결하지 못했어요. 잠시 뒤 다시 시도해 주세요.", "var(--orange)");
     } finally {
       setBusy(false);
     }
-  });
+  }
+
+  btn.addEventListener("click", askMind);
+  if (qInput) {
+    qInput.addEventListener("keydown", (e) => {
+      if (e.key === "Enter" && !e.isComposing) {
+        e.preventDefault();
+        askMind();
+      }
+    });
+  }
 
   appendBtn.addEventListener("click", () => {
     const el = memoEl();
@@ -2680,13 +2759,16 @@ document.getElementById("saveAwareModalBtn").addEventListener("click", () => {
       el.value = cur ? cur + "\n\n" + lastReply : lastReply;
     }
     if (typeof autoResizeAwareFree === "function") autoResizeAwareFree();
-    resetCoachBox();
-    if (typeof showToast === "function") showToast("코치의 질문을 본문에 이어 썼어요");
+    if (typeof showToast === "function") showToast("살펴본 내용을 본문에 이어 썼어요");
   });
 
-  if (closeBtn) closeBtn.addEventListener("click", resetCoachBox);
+  if (closeBtn) {
+    closeBtn.addEventListener("click", () => {
+      box.style.display = "none";
+    });
+  }
 
-  // 모달을 열 때마다 코치 답변 박스를 초기화
+  // 모달을 열 때마다 대화 상태 초기화
   if (modal && typeof MutationObserver === "function") {
     new MutationObserver(() => {
       if (modal.classList.contains("open")) resetCoachBox();
@@ -2695,7 +2777,7 @@ document.getElementById("saveAwareModalBtn").addEventListener("click", () => {
 
   window.MindDiaryAiCoach = { reset: resetCoachBox, url: AI_COACH_URL };
 })();
-/* ===== ✨ AI 자각 코치 (Gemini) 끝 ===== */
+/* ===== 💬 내 마음 물어보기 (Gemini 멀티턴 대화) 끝 ===== */
 
 const openAwareFolders = new Set([todayStr.slice(0, 7)]); // 이번 달 폴더는 처음부터 펼침
 function renderAwareItemBox(en, idx) {
