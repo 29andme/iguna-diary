@@ -379,7 +379,7 @@
   .house-act-inp {
     flex: 1; min-width: 0; border: none; border-bottom: 1px solid var(--border);
     background: transparent; color: var(--text); font-size: 11px; padding: 3px 2px;
-    outline: none; font-family: inherit;
+    outline: none; font-family: inherit; resize: none; overflow: hidden; line-height: 1.45;
   }
   .house-freq-sel {
     flex-shrink: 0;
@@ -427,6 +427,7 @@
     background: var(--orange-soft); color: var(--orange);
     border: 1px solid var(--orange); border-radius: 6px;
     padding: 3px 8px; font-size: 11px; font-weight: 700;
+    line-height: 1.2; white-space: nowrap; flex-shrink: 0;
     cursor: pointer; font-family: inherit; transition: transform 0.12s, background 0.15s, color 0.15s, border-color 0.15s;
   }
   .btn-aware.is-empty {
@@ -483,6 +484,8 @@
     border: none !important; border-left: 1px solid var(--border) !important;
     border-radius: 0 !important; background: transparent;
     padding: 7px 6px !important; font-size: 12.5px !important;
+    line-height: 1.45 !important; resize: none; overflow: hidden;
+    font-family: inherit; min-height: 31px;
   }
 
   /* Col 2: Todo & Awareness */
@@ -492,10 +495,15 @@
     background: var(--surface-2); border: 1px solid transparent;
   }
   .todo-item.done { opacity: 0.65; }
-  .todo-item.done input[type="text"] { text-decoration: line-through; }
+  .todo-item.done input[type="text"],
+  .todo-item.done textarea { text-decoration: line-through; }
   .todo-item input[type="checkbox"] { width: 17px; height: 17px; accent-color: var(--orange); flex-shrink: 0; }
-  .todo-item input[type="text"] { border: none; background: transparent; padding: 2px 4px; font-size: 13px; flex: 1; }
-  .del-btn { border: none; background: transparent; color: var(--muted); font-size: 15px; cursor: pointer; padding: 2px 4px; }
+  .todo-item input[type="text"],
+  .todo-item textarea {
+    border: none; background: transparent; padding: 2px 4px; font-size: 13px;
+    line-height: 1.45; flex: 1; min-width: 0; resize: none; overflow: hidden; font-family: inherit;
+  }
+  .del-btn { border: none; background: transparent; color: var(--muted); font-size: 15px; cursor: pointer; padding: 2px 4px; flex-shrink: 0; }
 
   /* Col 3: Calendar & Weekly */
   .cal-nav { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; }
@@ -568,9 +576,11 @@
     display: flex; align-items: center; gap: 6px; width: 100%;
     padding: 5px 8px; background: var(--surface-2); border-radius: 6px;
   }
-  .month-item input[type="text"] {
+  .month-item input[type="text"],
+  .month-item textarea {
     border: none; background: transparent; padding: 2px; font-size: 12px;
-    flex: 1; min-width: 0; width: auto;
+    line-height: 1.45; flex: 1; min-width: 0; width: auto;
+    resize: none; overflow: hidden; font-family: inherit;
   }
 
   .week-days { display: grid; grid-template-columns: 1fr; gap: 2px; }
@@ -1163,7 +1173,7 @@
           <span id="weekMonthBadge" style="font-size:11.5px; color:var(--muted); font-weight:700;"></span>
         </div>
         <div id="weekRoutineTracker"></div>
-        <input type="text" id="weekGoalInput" placeholder="이번 주 가장 중요한 목표" style="border:none; border-radius:12px; background:var(--accent-soft); color:var(--text); font-size:14px; font-weight:700; padding:12px 14px; margin-bottom:10px; width:100%; outline:none;">
+        <textarea rows="1" id="weekGoalInput" placeholder="이번 주 가장 중요한 목표" style="border:none; border-radius:12px; background:var(--accent-soft); color:var(--text); font-size:14px; font-weight:700; line-height:1.45; padding:12px 14px; margin-bottom:10px; width:100%; outline:none; resize:none; overflow:hidden; font-family:inherit;"></textarea>
         <div class="date-strip" id="weekStrip" style="display:flex; gap:5px; overflow-x:visible; flex-wrap:wrap;"></div>
         <div class="week-days" id="weekDaysGrid"></div>
       </div>
@@ -1587,6 +1597,12 @@ function scrollToNowRow() {
   }
 }
 
+function autoResizeLineInput(el) {
+  if (!el) return;
+  el.style.height = "auto";
+  el.style.height = el.scrollHeight + "px";
+}
+
 function renderTimeline(scrollToNow = false) {
   ensureDay(activeDay);
   const data = daysData[activeDay];
@@ -1602,13 +1618,14 @@ function renderTimeline(scrollToNow = false) {
     row.innerHTML = isNow
       ? `<div class="hour-label"><span class="now-pill">NOW</span><span>${label}</span></div>`
       : `<div class="hour-label">${label}</div>`;
-    const inp = document.createElement("input");
+    const inp = document.createElement("textarea");
+    inp.rows = 1;
     if (!data.hourStatus) data.hourStatus = {};
     const st = data.hourStatus[hh] || "";
     const combinedVal = [data.hours[hh] || "", (data.hourNotes && data.hourNotes[hh]) || ""].filter(Boolean).join(" · ");
     const hasTxt = !!combinedVal.trim();
 
-    inp.type = "text"; inp.className = "hour-input";
+    inp.className = "hour-input";
     inp.dataset.hour = String(h);
     inp.placeholder = isNow ? "지금 집중할 일" : (h === 5 ? "기상 · 모닝 루틴" : "");
     inp.value = combinedVal;
@@ -1701,26 +1718,16 @@ function renderTimeline(scrollToNow = false) {
       btnAware.style.display = show ? "inline-flex" : "none";
     };
     inp.addEventListener("input", () => {
+      autoResizeLineInput(inp);
       data.hours[hh] = inp.value;
       if (data.hourNotes && data.hourNotes[hh]) delete data.hourNotes[hh];
       refreshAct();
       safeSet("nb_days_v1", JSON.stringify(daysData));
     });
-    inp.addEventListener("keydown", (e) => {
-      if (e.isComposing || e.keyCode === 229) return;
-      if (e.key === "Enter" || e.key === "ArrowDown") {
-        e.preventDefault();
-        const next = hl.querySelector(`input[data-hour="${h + 1}"]`);
-        if (next) next.focus();
-      } else if (e.key === "ArrowUp") {
-        e.preventDefault();
-        const prev = hl.querySelector(`input[data-hour="${h - 1}"]`);
-        if (prev) prev.focus();
-      }
-    });
     row.append(taskWrap, actWrap);
     applyHighlight(row, `hour:${activeDay}:${hh}`);
     hl.appendChild(row);
+    requestAnimationFrame(() => autoResizeLineInput(inp));
   }
   if (scrollToNow) {
     requestAnimationFrame(scrollToNowRow);
@@ -1860,9 +1867,10 @@ function renderTodos() {
       areaBadge.innerHTML = `<span class="routine-dot" style="width:6px;height:6px;background:${pal.accent};"></span>${escapeHtml(td.areaTitle)}`;
     }
 
-    const inp = document.createElement("input");
-    inp.type = "text"; inp.value = td.text; inp.placeholder = "실행할 계획";
+    const inp = document.createElement("textarea");
+    inp.rows = 1; inp.value = td.text; inp.placeholder = "실행할 계획";
     inp.addEventListener("input", () => {
+      autoResizeLineInput(inp);
       td.text = inp.value;
       safeSet("nb_days_v1", JSON.stringify(daysData));
       updateProgress();
@@ -1901,6 +1909,7 @@ function renderTodos() {
     if (areaBadge) item.append(cb, areaBadge, inp, awareBtn, del);
     else item.append(cb, inp, awareBtn, del);
     tl.appendChild(item);
+    requestAnimationFrame(() => autoResizeLineInput(inp));
 
     if (linkedIdx !== -1) {
       const en = awareEntries[linkedIdx];
@@ -2788,23 +2797,16 @@ function renderMonthMemoList() {
     const cs = getColorStyle(m.color);
     row.style.background = cs.bg;
     row.style.color = "#2C2520";
-    const inp = document.createElement("input"); inp.type = "text"; inp.value = m.text;
+    const inp = document.createElement("textarea"); inp.rows = 1; inp.value = m.text;
     inp.style.color = "#2C2520";
     inp.dataset.memoIdx = String(idx);
     inp.addEventListener("focus", () => { focusedMemoIdx = idx; });
     inp.addEventListener("input", () => {
+      autoResizeLineInput(inp);
       items[idx].text = inp.value; monthMemos[selectedDate] = items;
       safeSet("nb_month_memos_v1", JSON.stringify(monthMemos));
       renderCalendarGrid();
       renderWeek();
-    });
-    inp.addEventListener("keydown", (e) => {
-      if (e.isComposing || e.keyCode === 229) return;
-      if (e.key === "Enter") {
-        e.preventDefault();
-        const next = listEl.querySelector(`input[data-memo-idx="${idx + 1}"]`);
-        if (next) next.focus();
-      }
     });
     const del = document.createElement("button"); del.className = "del-btn"; del.textContent = "×";
     del.addEventListener("click", () => {
@@ -2814,6 +2816,7 @@ function renderMonthMemoList() {
       renderWeek();
     });
     row.append(inp, del); listEl.appendChild(row);
+    requestAnimationFrame(() => autoResizeLineInput(inp));
   });
 }
 
@@ -3122,7 +3125,9 @@ function renderWeek() {
     strip.appendChild(b);
   });
   const cur = ensureWeek(activeWeekStart);
-  document.getElementById("weekGoalInput").value = cur.goal || "";
+  const wgEl = document.getElementById("weekGoalInput");
+  wgEl.value = cur.goal || "";
+  requestAnimationFrame(() => autoResizeLineInput(wgEl));
   renderWeekRoutineTracker(cur);
   const grid = document.getElementById("weekDaysGrid");
   grid.innerHTML = "";
@@ -3188,6 +3193,7 @@ function renderWeek() {
   });
 }
 document.getElementById("weekGoalInput").addEventListener("input", e => {
+  autoResizeLineInput(e.target);
   const cur = ensureWeek(activeWeekStart);
   cur.goal = e.target.value;
   safeSet("nb_weeks_v1", JSON.stringify(weeks));
@@ -4340,29 +4346,15 @@ function renderHouse() {
       row.className = "house-act-row";
       row.style.background = pal.row;
 
-      const actInp = document.createElement("input");
+      const actInp = document.createElement("textarea");
+      actInp.rows = 1;
       actInp.className = "house-act-inp";
       actInp.style.color = "#2C2520";
       actInp.style.borderBottomColor = pal.border;
       actInp.placeholder = "필요한 행동 (예: 아침 스트레칭 15분)";
       actInp.value = act.text || "";
-      actInp.addEventListener("input", () => { act.text = actInp.value; safeSet("nb_house_v1", JSON.stringify(houseData)); });
-      actInp.addEventListener("keydown", (e) => {
-        if (e.key !== "Enter" || e.isComposing || e.keyCode === 229) return;
-        e.preventDefault();
-        if (!actInp.value.trim()) return;
-        if (!area.actions) area.actions = [];
-        if (area.actions.length >= 5) {
-          showToast("행동은 영역당 최대 5개까지 추가할 수 있어요.");
-          return;
-        }
-        const newAct = { text: "", freq: "매일" };
-        area.actions.push(newAct);
-        safeSet("nb_house_v1", JSON.stringify(houseData));
-        const newInp = appendActionRow(newAct);
-        syncAddBtn();
-        newInp.focus();
-      });
+      actInp.addEventListener("input", () => { autoResizeLineInput(actInp); act.text = actInp.value; safeSet("nb_house_v1", JSON.stringify(houseData)); });
+      requestAnimationFrame(() => autoResizeLineInput(actInp));
 
       const freqSel = document.createElement("select");
       freqSel.className = "house-freq-sel";
