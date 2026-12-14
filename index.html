@@ -1268,6 +1268,21 @@
 
     <div contenteditable="true" id="modalAwareFree" class="rich-editable" data-placeholder="지금 떠오르는 생각, 감정, 느낀 점을 무엇이든 자유롭게 적어 보세요." style="height:200px; width:100%; background:transparent; border:none; padding:6px 2px; font-family:inherit; font-size:11.5px; line-height:1.65; outline:none; overflow-y:auto;"></div>
 
+    <!-- ✨ AI 자각 코치 (Gemini) — 이 마크업과 스크립트의 AI_COACH 모듈만 지우면 원래대로 돌아갑니다 -->
+    <div id="aiCoachBar" style="display:flex; justify-content:flex-end; margin-top:8px;">
+      <button type="button" class="btn" id="aiCoachBtn" style="font-size:11.5px; padding:5px 11px; touch-action:manipulation;">✨ AI 코치 질문 받기</button>
+    </div>
+    <div id="aiCoachBox" style="display:none; margin-top:8px; border:1px solid var(--border); border-radius:10px; background:var(--surface-2); padding:10px 12px;">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:5px;">
+        <span style="font-size:11px; font-weight:700; color:var(--orange);">✨ 이구나 코치</span>
+        <button type="button" id="aiCoachCloseBtn" aria-label="코치 답변 닫기" style="background:none; border:none; color:var(--muted); font-size:15px; line-height:1; cursor:pointer; padding:0 2px;">×</button>
+      </div>
+      <div id="aiCoachText" style="font-size:11.5px; line-height:1.7; color:var(--text); white-space:pre-wrap; word-break:break-word;"></div>
+      <div style="display:flex; justify-content:flex-end; margin-top:8px;">
+        <button type="button" class="btn" id="aiCoachAppendBtn" style="display:none; font-size:11px; padding:4px 9px; touch-action:manipulation;">본문에 이어 쓰기</button>
+      </div>
+    </div>
+
     <div class="aware-footer">
       <button type="button" class="btn btn-primary" id="saveAwareModalBtn">저장하기</button>
       <button type="button" class="btn" id="cancelAwareModalBtn">취소</button>
@@ -2469,7 +2484,113 @@ document.getElementById("saveAwareModalBtn").addEventListener("click", () => {
   if (typeof showToast === "function") showToast("자각에 바로 이어졌어요");
 });
 
-const openAwareFolders = new Set();
+/* ===== ✨ AI 자각 코치 (Gemini) 시작 =====
+   #aiCoachBar / #aiCoachBox 마크업과 이 모듈만 지우면 기능이 깔끔하게 빠집니다. */
+(function setupAiCoach() {
+  const AI_COACH_URL = "https://akefdukmhhrqlqbecngk.supabase.co/functions/v1/ai-coach";
+  const btn = document.getElementById("aiCoachBtn");
+  const box = document.getElementById("aiCoachBox");
+  const out = document.getElementById("aiCoachText");
+  const appendBtn = document.getElementById("aiCoachAppendBtn");
+  const closeBtn = document.getElementById("aiCoachCloseBtn");
+  const modal = document.getElementById("awareModal");
+  if (!btn || !box || !out || !appendBtn) return;
+
+  const LABEL = "✨ AI 코치 질문 받기";
+  let lastReply = "";
+  let busy = false;
+
+  const memoEl = () => document.getElementById("modalAwareFree");
+  const memoText = () => {
+    const el = memoEl();
+    return el ? stripRichTags(el.value).trim() : "";
+  };
+
+  function showMsg(msg, color) {
+    box.style.display = "block";
+    out.textContent = msg;
+    out.style.color = color || "var(--muted)";
+    appendBtn.style.display = "none";
+  }
+  function setBusy(on) {
+    busy = on;
+    btn.disabled = on;
+    btn.style.opacity = on ? "0.6" : "1";
+    btn.textContent = on ? "✨ 코치가 글을 읽는 중…" : LABEL;
+  }
+  function resetCoachBox() {
+    lastReply = "";
+    if (box) box.style.display = "none";
+    out.textContent = "";
+    appendBtn.style.display = "none";
+  }
+
+  btn.addEventListener("click", async () => {
+    if (busy) return;
+    const text = memoText();
+    if (!text) {
+      showMsg("먼저 떠오르는 생각이나 기분을 한 줄만 적어 보세요!", "var(--orange)");
+      return;
+    }
+    const plan = (typeof targetAwarePlanTitle === "string" && targetAwarePlanTitle) ||
+      ((document.getElementById("modalTodoTitle") || {}).textContent || "").trim();
+    setBusy(true);
+    showMsg("잠시만요, 적어 주신 마음을 읽고 있어요…");
+    try {
+      const res = await fetch(AI_COACH_URL, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ text, plan })
+      });
+      let data = null;
+      try { data = await res.json(); } catch (_) {}
+      if (!res.ok || !data) throw new Error("bad response");
+      if (!data.reply) {
+        showMsg(data.error || "코치가 지금은 답하지 못했어요. 잠시 뒤 다시 시도해 주세요.", "var(--orange)");
+        return;
+      }
+      lastReply = String(data.reply).trim();
+      box.style.display = "block";
+      out.textContent = lastReply;
+      out.style.color = "var(--text)";
+      appendBtn.style.display = "inline-flex";
+    } catch (e) {
+      showMsg("코치에게 연결하지 못했어요. 잠시 뒤 다시 시도해 주세요.", "var(--orange)");
+    } finally {
+      setBusy(false);
+    }
+  });
+
+  appendBtn.addEventListener("click", () => {
+    const el = memoEl();
+    if (!el || !lastReply) return;
+    const raw = el.value;
+    if (/<b>/i.test(raw)) {
+      const base = sanitizeRichHtml(el.innerHTML).replace(/(<br>)+$/g, "");
+      el.innerHTML = (base ? base + "<br><br>" : "") + sanitizeRichHtml(lastReply);
+    } else {
+      const cur = raw.trim();
+      el.value = cur ? cur + "\n\n" + lastReply : lastReply;
+    }
+    if (typeof autoResizeAwareFree === "function") autoResizeAwareFree();
+    resetCoachBox();
+    if (typeof showToast === "function") showToast("코치의 질문을 본문에 이어 썼어요");
+  });
+
+  if (closeBtn) closeBtn.addEventListener("click", resetCoachBox);
+
+  // 모달을 열 때마다 코치 답변 박스를 초기화
+  if (modal && typeof MutationObserver === "function") {
+    new MutationObserver(() => {
+      if (modal.classList.contains("open")) resetCoachBox();
+    }).observe(modal, { attributes: true, attributeFilter: ["class"] });
+  }
+
+  window.MindDiaryAiCoach = { reset: resetCoachBox, url: AI_COACH_URL };
+})();
+/* ===== ✨ AI 자각 코치 (Gemini) 끝 ===== */
+
+const openAwareFolders = new Set([todayStr.slice(0, 7)]); // 이번 달 폴더는 처음부터 펼침
 function renderAwareItemBox(en, idx) {
   const box = document.createElement("div");
   box.style.cssText = "background:var(--surface-2); border-radius:10px; padding:10px 12px; margin-bottom:6px; cursor:pointer;";
