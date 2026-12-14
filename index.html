@@ -1466,7 +1466,7 @@ let daysData = JSON.parse(safeGet("nb_days_v1", "null")) || {
     reflect: ""
   }
 };
-let activeDay = Object.keys(daysData).sort().slice(-1)[0] || todayStr;
+let activeDay = todayStr;
 function getNextDateStr(baseStr) {
   const [y, m, d] = baseStr.split("-").map(Number);
   return new Date(Date.UTC(y, m - 1, d + 1)).toISOString().slice(0, 10);
