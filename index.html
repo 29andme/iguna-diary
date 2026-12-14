@@ -1614,7 +1614,7 @@ function renderTimeline(scrollToNow = false) {
 
     const btnAware = document.createElement("button");
     btnAware.type = "button";
-    btnAware.textContent = "자각";
+    btnAware.textContent = "메모";
     btnAware.style.cssText = timelineHasAware
       ? `height:20px; border-radius:999px; padding:0 6px; font-size:10px; font-weight:700; cursor:pointer; font-family:inherit; display:${hasTxt ? "inline-flex" : "none"}; align-items:center; justify-content:center; border:1px solid var(--orange); background:var(--orange-soft); color:var(--orange); white-space:nowrap; margin-right:4px; flex-shrink:0;`
       : `height:20px; border-radius:999px; padding:0 6px; font-size:10px; font-weight:600; cursor:pointer; font-family:inherit; display:${hasTxt ? "inline-flex" : "none"}; align-items:center; justify-content:center; border:1px solid var(--border); background:transparent; color:var(--muted); white-space:nowrap; margin-right:4px; flex-shrink:0;`;
@@ -1857,11 +1857,11 @@ function renderTodos() {
       (awareEntries[linkedIdx].desire && awareEntries[linkedIdx].desire.trim())
     );
 
-    // 자각 대화 버튼 (이모티콘 없음)
+    // 메모(자각) 버튼 (이모티콘 없음)
     const awareBtn = document.createElement("button");
     awareBtn.type = "button";
     awareBtn.className = todoHasAware ? "btn-aware" : "btn-aware is-empty";
-    awareBtn.textContent = "자각";
+    awareBtn.textContent = "메모";
     awareBtn.title = "계획을 실행하지 못했거나 주저될 때 내면과 대화하기";
     awareBtn.addEventListener("click", () => openAwareDialogue((td.text || "").trim() || "오늘의 계획"));
 
