@@ -1446,6 +1446,7 @@ document.querySelectorAll(".mobile-tabs .tab-btn").forEach(b => b.addEventListen
     activeDay = getNowKst().dateStr;
     if (typeof renderAllDay === "function") renderAllDay(true);
   }
+  requestAnimationFrame(() => requestAnimationFrame(autoResizeAllLineInputs));
 }));
 function syncTopbarHeight() {
   const tb = document.querySelector(".top-bar");
@@ -1602,6 +1603,18 @@ function autoResizeLineInput(el) {
   el.style.height = "auto";
   el.style.height = el.scrollHeight + "px";
 }
+// 화면 폭이 바뀌었을 때(폰 회전·탭 전환) 줄바꿈된 높이를 다시 맞춘다
+function autoResizeAllLineInputs() {
+  document.querySelectorAll("textarea.hour-input, .todo-item textarea, .month-item textarea, .house-act-inp, #weekGoalInput").forEach(el => {
+    if (!el.getClientRects().length) return;
+    autoResizeLineInput(el);
+  });
+}
+let _lineResizeTimer = null;
+window.addEventListener("resize", () => {
+  clearTimeout(_lineResizeTimer);
+  _lineResizeTimer = setTimeout(autoResizeAllLineInputs, 150);
+});
 
 function renderTimeline(scrollToNow = false) {
   ensureDay(activeDay);
