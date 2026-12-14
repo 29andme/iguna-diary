@@ -448,7 +448,7 @@
   /* Col 1: Timeline */
   .hour-list { display: flex; flex-direction: column; max-height: 720px; overflow-y: auto; padding-right: 0; }
   .hour-header {
-    display: grid; grid-template-columns: 40px minmax(0, 1fr) 82px;
+    display: grid; grid-template-columns: 40px minmax(0, 1fr) 114px;
     align-items: stretch; gap: 0;
     padding: 0 2px; margin-bottom: 0;
     border-top: 1.5px solid var(--border);
@@ -458,7 +458,7 @@
   .hour-header > div { padding: 6px 4px; }
   .hour-row {
     position: relative;
-    display: grid; grid-template-columns: 40px minmax(0, 1fr) 82px;
+    display: grid; grid-template-columns: 40px minmax(0, 1fr) 114px;
     align-items: stretch; gap: 0;
     border-bottom: 1px solid var(--border); padding: 0 2px; border-radius: 0;
   }
@@ -862,6 +862,18 @@
     width: 100%; border-radius: 12px; border: 1px solid var(--border);
     margin: 10px 0 12px; display: block;
   }
+  #modalAwareFree,
+  #modalAwareFree:focus {
+    font-family: inherit !important;
+    font-size: 13px !important;
+    line-height: 1.7 !important;
+    color: var(--text) !important;
+    background: transparent !important;
+    border: none !important;
+    box-shadow: none !important;
+    outline: none !important;
+    overflow: hidden !important;
+  }
 
   /* Cloud Sync */
   .sync-btn { display: inline-flex; align-items: center; gap: 5px; touch-action: manipulation; }
@@ -1178,7 +1190,7 @@
       </div>
     </div>
 
-    <textarea id="modalAwareFree" placeholder="지금 떠오르는 생각, 감정, 느낀 점을 무엇이든 자유롭게 적어 보세요." style="min-height:150px; width:100%; background:transparent; border:none; border-bottom:1px solid var(--border); border-radius:0; padding:6px 2px; font-size:16px; line-height:1.6; outline:none;"></textarea>
+    <textarea id="modalAwareFree" placeholder="지금 떠오르는 생각, 감정, 느낀 점을 무엇이든 자유롭게 적어 보세요." style="min-height:120px; width:100%; background:transparent; border:none; padding:6px 2px; font-family:inherit; font-size:13px; line-height:1.7; outline:none;"></textarea>
 
     <div style="display:flex; justify-content:flex-end; gap:8px; margin-top:12px;">
       <button type="button" class="btn btn-primary" id="saveAwareModalBtn">저장하기</button>
@@ -1556,9 +1568,9 @@ function renderTimeline(scrollToNow = false) {
     else if (st === "X") { inp.style.color = "var(--muted)"; }
 
     const actWrap = document.createElement("div");
-    actWrap.style.cssText = "display:flex; align-items:center; justify-content:center; width:122px; flex-shrink:0; border-left:1px solid var(--border); padding:4px 4px;";
+    actWrap.style.cssText = "display:flex; align-items:center; justify-content:center; width:114px; flex-shrink:0; border-left:1px solid var(--border); padding:4px 3px;";
     const actInner = document.createElement("div");
-    actInner.style.cssText = `display:flex; visibility:${hasTxt ? "visible" : "hidden"}; align-items:center; gap:4px;`;
+    actInner.style.cssText = `display:flex; visibility:${hasTxt ? "visible" : "hidden"}; align-items:center; gap:3px;`;
 
     const makeCircleBtn = (code, label, activeBg, activeBorder, activeColor) => {
       const b = document.createElement("button");
@@ -1606,7 +1618,7 @@ function renderTimeline(scrollToNow = false) {
     const btnAware = document.createElement("button");
     btnAware.type = "button";
     btnAware.textContent = "자각";
-    btnAware.style.cssText = "height:21px; border-radius:999px; padding:0 7px; font-size:10px; font-weight:700; cursor:pointer; font-family:inherit; display:inline-flex; align-items:center; justify-content:center; border:1px solid var(--orange-soft); background:var(--orange-soft); color:var(--orange); white-space:nowrap;";
+    btnAware.style.cssText = "height:21px; border-radius:999px; padding:0 6px; font-size:10px; font-weight:700; cursor:pointer; font-family:inherit; display:inline-flex; align-items:center; justify-content:center; border:1px solid var(--orange-soft); background:var(--orange-soft); color:var(--orange); white-space:nowrap;";
     btnAware.addEventListener("click", () => {
       openAwareDialogue(inp.value.trim() || `${hh}:00 할일`);
     });
@@ -1785,10 +1797,11 @@ function renderTodos() {
       updateProgress();
     });
 
-    // 🌿 차별점: 자각 대화 버튼 (미실행 시 특히 활약)
+    // 자각 대화 버튼 (이모티콘 없음)
     const awareBtn = document.createElement("button");
+    awareBtn.type = "button";
     awareBtn.className = "btn-aware";
-    awareBtn.textContent = "🌿 자각";
+    awareBtn.textContent = "자각";
     awareBtn.title = "계획을 실행하지 못했거나 주저될 때 내면과 대화하기";
     awareBtn.addEventListener("click", () => openAwareDialogue(td.text || "오늘의 계획"));
 
@@ -1807,6 +1820,21 @@ function renderTodos() {
     if (areaBadge) item.append(cb, areaBadge, inp, awareBtn, del);
     else item.append(cb, inp, awareBtn, del);
     tl.appendChild(item);
+
+    const linkedIdx = (typeof awareEntries !== "undefined")
+      ? awareEntries.findIndex(en => en.date === activeDay && en.plan && td.text && en.plan.trim() === td.text.trim())
+      : -1;
+    if (linkedIdx !== -1) {
+      const en = awareEntries[linkedIdx];
+      const previewTxt = (en.free !== undefined ? en.free : (en.notice || "")).trim();
+      if (previewTxt) {
+        const subNote = document.createElement("div");
+        subNote.style.cssText = "margin:-1px 0 6px 24px; padding:6px 10px; border-left:2px solid var(--orange); background:var(--surface-2); border-radius:0 8px 8px 0; font-size:12px; color:var(--text); white-space:pre-wrap; line-height:1.5; cursor:pointer;";
+        subNote.textContent = previewTxt;
+        subNote.addEventListener("click", () => openEditAwareDialogue(linkedIdx));
+        tl.appendChild(subNote);
+      }
+    }
   });
   updateProgress();
 }
@@ -2069,6 +2097,14 @@ let awareEntries = JSON.parse(safeGet("nb_aware_v1", "null")) || [
   }
 ];
 
+function autoResizeAwareFree() {
+  const ta = document.getElementById("modalAwareFree");
+  if (!ta) return;
+  ta.style.height = "auto";
+  ta.style.height = Math.max(120, ta.scrollHeight) + "px";
+}
+document.getElementById("modalAwareFree").addEventListener("input", autoResizeAwareFree);
+
 function setAwareGuideOpen(open) {
   const body = document.getElementById("awareGuideBody");
   const arrow = document.getElementById("awareGuideArrow");
@@ -2084,12 +2120,18 @@ document.getElementById("insertAwareTemplateBtn").addEventListener("click", () =
   const ta = document.getElementById("modalAwareFree");
   const tpl = "1. 나는 지금 ~라고 생각하고 있구나\n\n2. 지금 느껴지는 감정: \n\n3. 내가 진정으로 원하는 것: ";
   ta.value = ta.value.trim() ? `${ta.value.trim()}\n\n${tpl}` : tpl;
+  autoResizeAwareFree();
   ta.focus();
 });
 
 let targetAwarePlanTitle = "";
 let editingAwareIdx = null;
 function openAwareDialogue(planTitle) {
+  const existingIdx = awareEntries.findIndex(en => en.date === activeDay && en.plan && planTitle && en.plan.trim() === planTitle.trim());
+  if (existingIdx !== -1) {
+    openEditAwareDialogue(existingIdx);
+    return;
+  }
   editingAwareIdx = null;
   targetAwarePlanTitle = planTitle;
   document.getElementById("modalTodoTitle").textContent = planTitle;
@@ -2097,6 +2139,7 @@ function openAwareDialogue(planTitle) {
   setAwareGuideOpen(false);
   document.getElementById("saveAwareModalBtn").textContent = "저장하기";
   document.getElementById("awareModal").classList.add("open");
+  requestAnimationFrame(autoResizeAwareFree);
 }
 function openEditAwareDialogue(idx) {
   const en = awareEntries[idx];
@@ -2123,6 +2166,7 @@ function openEditAwareDialogue(idx) {
   setAwareGuideOpen(false);
   document.getElementById("saveAwareModalBtn").textContent = "수정 내용 저장하기";
   document.getElementById("awareModal").classList.add("open");
+  requestAnimationFrame(autoResizeAwareFree);
 }
 document.getElementById("closeAwareModalBtn").addEventListener("click", () => document.getElementById("awareModal").classList.remove("open"));
 document.getElementById("cancelAwareModalBtn").addEventListener("click", () => document.getElementById("awareModal").classList.remove("open"));
@@ -2147,7 +2191,8 @@ document.getElementById("saveAwareModalBtn").addEventListener("click", () => {
   safeSet("nb_aware_v1", JSON.stringify(awareEntries));
   document.getElementById("awareModal").classList.remove("open");
   renderAwareList();
-  if (typeof showToast === "function") showToast("할일·자각 탭에 추가됐어요");
+  renderTodos();
+  if (typeof showToast === "function") showToast("할일·자각에 바로 이어졌어요");
 });
 
 function renderAwareList() {
