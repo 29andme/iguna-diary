@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MIND DIARY 개인정보처리방침</title>
+<style>
+  :root { --text:#1F1F1F; --muted:#6B7280; --line:#E5E7EB; --accent:#C2410C; --bg:#FFFDF9; }
+  @media (prefers-color-scheme: dark) {
+    :root { --text:#EDEDED; --muted:#A1A1AA; --line:#3F3F46; --accent:#FB923C; --bg:#181310; }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; padding: 28px 20px calc(40px + env(safe-area-inset-bottom));
+    background: var(--bg); color: var(--text);
+    font-family: Pretendard, -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
+    line-height: 1.75; font-size: 15px;
+  }
+  main { max-width: 680px; margin: 0 auto; }
+  h1 { font-size: 20px; letter-spacing: -0.3px; margin: 0 0 6px; }
+  .sub { color: var(--muted); font-size: 12.5px; margin: 0 0 22px; }
+  h2 { font-size: 15px; margin: 26px 0 6px; }
+  p, li { margin: 0 0 8px; }
+  ul { padding-left: 18px; }
+  table { width: 100%; border-collapse: collapse; margin: 8px 0 4px; font-size: 14px; }
+  th, td { border: 1px solid var(--line); padding: 8px; text-align: left; vertical-align: top; }
+  th { background: rgba(0,0,0,0.03); font-weight: 700; }
+  a { color: var(--accent); }
+  .note { color: var(--muted); font-size: 12.5px; }
+  hr { border: none; border-top: 1px solid var(--line); margin: 26px 0; }
+</style>
+</head>
+<body>
+<main>
+  <h1>MIND DIARY 개인정보처리방침</h1>
+  <p class="sub">시행일 2026년 12월 14일 · 서비스: MIND DIARY (https://29andme.github.io/iguna-diary/)</p>
+
+  <p>MIND DIARY(이하 “서비스”)는 이용자가 자신의 다이어리 기록을 안전하게 보관하고 기기 간에 이어서 쓸 수 있도록 아래와 같이 개인정보를 처리합니다.</p>
+
+  <h2>1. 수집하는 개인정보 항목</h2>
+  <table>
+    <tr><th>구분</th><th>항목</th><th>수집 방법</th></tr>
+    <tr>
+      <td>로그인 정보</td>
+      <td>이메일 주소, 이름 또는 닉네임, 프로필 사진(제공되는 경우), 로그인 수단 식별자</td>
+      <td>이용자가 구글·카카오 간편 로그인 또는 이메일 회원가입을 할 때 해당 서비스로부터 전달받음</td>
+    </tr>
+    <tr>
+      <td>이용자가 작성한 기록</td>
+      <td>계획, 할 일, 자각 메모, 확언, 루틴 체크, 달력 메모, 비전보드 이미지, 다이어리 글 등 서비스 안에서 입력하거나 올린 내용</td>
+      <td>이용자가 직접 입력</td>
+    </tr>
+  </table>
+  <p class="note">서비스는 위치 정보, 연락처, 광고 식별자, 결제 정보를 수집하지 않으며, 광고·분석 도구를 넣지 않습니다.</p>
+
+  <h2>2. 개인정보의 이용 목적</h2>
+  <ul>
+    <li>이용자 본인 확인 및 로그인 유지</li>
+    <li>이용자가 작성한 기록을 클라우드에 저장하고, 다른 기기에서 같은 기록을 불러오기</li>
+    <li>서비스 오류 확인과 안정적인 운영</li>
+  </ul>
+  <p>이용자의 기록은 그 이용자 본인에게만 제공되며, 다른 이용자에게 공개되지 않습니다. 서비스는 수집한 정보를 광고, 판매, 마케팅 목적으로 이용하지 않습니다.</p>
+
+  <h2>3. 보관 기간과 파기</h2>
+  <p>개인정보는 회원 탈퇴 또는 삭제 요청 시 지체 없이 파기합니다. 이용자가 로그아웃하거나 브라우저 기록을 지워도 클라우드에 저장된 기록은 남아 있으며, 로그인하면 다시 불러옵니다. 클라우드에 저장된 기록의 삭제를 원하시면 아래 문의처로 알려 주세요. 요청을 확인한 뒤 해당 계정의 기록을 삭제합니다.</p>
+
+  <h2>4. 개인정보 처리의 위탁 및 제3자 제공</h2>
+  <table>
+    <tr><th>받는 곳</th><th>목적</th><th>전달되는 항목</th></tr>
+    <tr><td>Supabase Inc.</td><td>로그인 처리와 기록 저장(클라우드 데이터베이스)</td><td>로그인 정보, 이용자가 저장한 기록</td></tr>
+    <tr><td>Google LLC (구글 로그인 이용 시)</td><td>간편 로그인 인증</td><td>이메일 주소, 이름·닉네임, 프로필 사진</td></tr>
+    <tr><td>Kakao Corp. (카카오 로그인 이용 시)</td><td>간편 로그인 인증</td><td>이메일 주소, 닉네임, 프로필 사진</td></tr>
+  </table>
+  <p>위 경우를 제외하고 이용자의 동의 없이 개인정보를 제3자에게 제공하지 않습니다. 법령에 따라 수사기관 등이 적법하게 요청하는 경우는 예외로 합니다.</p>
+
+  <h2>5. 이용자의 권리</h2>
+  <ul>
+    <li>언제든지 클라우드 로그아웃을 하고, 브라우저에 저장된 기록을 직접 지울 수 있습니다.</li>
+    <li>자신의 개인정보 열람, 정정, 삭제를 요청할 수 있습니다.</li>
+  </ul>
+
+  <h2>6. 안전성 확보 조치</h2>
+  <p>로그인과 데이터 전송 구간은 HTTPS로 암호화되며, 클라우드에 저장된 기록에는 본인만 접근할 수 있도록 접근 권한을 제한하고 있습니다.</p>
+
+  <h2>7. 문의처</h2>
+  <p>개인정보 처리에 관한 문의: <a href="mailto:1005yking@gmail.com">1005yking@gmail.com</a></p>
+
+  <hr>
+  <p class="note">이 방침이 바뀌면 이 페이지에 바뀐 내용과 시행일을 올립니다.</p>
+  <p class="note"><a href="./">← MIND DIARY로 돌아가기</a></p>
+</main>
+</body>
+</html>
