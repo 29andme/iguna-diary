@@ -887,6 +887,27 @@
   .sync-user-email { font-size: 13.5px; font-weight: 700; word-break: break-all; }
   .sync-hint { font-size: 11.5px; color: var(--muted); line-height: 1.55; }
 
+  /* 카카오 로그인 버튼 (카카오 공식 스타일) */
+  .kakao-login-btn {
+    display: flex; align-items: center; justify-content: center; gap: 8px;
+    width: 100%; min-height: 48px; padding: 0 14px; box-sizing: border-box;
+    background: #FEE500; color: #191919; border: none; border-radius: 12px;
+    font-family: inherit; font-size: 14.5px; font-weight: 700; letter-spacing: -0.2px;
+    cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent;
+    transition: filter .15s ease, transform .06s ease;
+  }
+  .kakao-login-btn:hover { filter: brightness(0.96); }
+  .kakao-login-btn:active { transform: scale(0.985); }
+  .kakao-login-btn[disabled] { opacity: 0.6; cursor: default; }
+  .kakao-login-btn svg { width: 18px; height: 18px; flex: 0 0 auto; }
+  .sync-divider {
+    display: flex; align-items: center; gap: 8px;
+    margin: 14px 0 10px; color: var(--muted); font-size: 11px;
+  }
+  .sync-divider::before, .sync-divider::after {
+    content: ""; flex: 1; height: 1px; background: var(--border);
+  }
+
   /* 좁은 화면(아이폰)에서 상단 버튼 3개가 한 줄에 들어가도록 */
   @media (max-width: 480px) {
     .top-bar { padding: 10px 12px; gap: 8px; }
@@ -1183,6 +1204,11 @@
     </div>
 
     <div id="syncGuestView">
+      <button class="kakao-login-btn" id="kakaoLoginBtn" type="button">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#191919" d="M12 3.2c-5.52 0-10 3.52-10 7.86 0 2.78 1.78 5.22 4.48 6.63-.19.71-.71 2.57-.81 2.97-.13.5.18.49.38.35.16-.11 2.5-1.7 3.51-2.39.71.1 1.44.16 2.18.16 5.52 0 10-3.52 10-7.86S17.52 3.2 12 3.2z"/></svg>
+        <span>카카오로 시작하기</span>
+      </button>
+      <div class="sync-divider">또는 이메일로 계속하기</div>
       <p class="sync-hint" style="margin:0 0 12px;">
         이메일과 비밀번호로 연결하면 기록이 클라우드에 자동 저장되고,<br>다른 기기에서도 이어서 쓸 수 있어요.
       </p>
@@ -4214,7 +4240,7 @@ handleMobileTab("month");
 const SYNC_URL = "https://akefdukmhhrqlqbecngk.supabase.co";
 const SYNC_KEY = "sb_publishable_LpCtCX2Jk2W8a6m9U41X7g_za7pDYV7";
 
-const syncState = { client: null, user: null, mode: "signin", timer: null, savedTimer: null, pushing: false, pending: false };
+const syncState = { client: null, user: null, mode: "signin", timer: null, savedTimer: null, pushing: false, pending: false, reconciledFor: null };
 
 function syncAvailable() {
   return (typeof window.supabase !== "undefined") && window.supabase && (typeof window.supabase.createClient === "function");
@@ -4268,10 +4294,19 @@ function syncSetBtn(label, cls) {
   if (cls) b.classList.add(cls);
   b.textContent = label;
 }
+function syncDisplayName(user) {
+  if (!user) return "";
+  const md = user.user_metadata || {};
+  const cand = [md.nickname, md.name, md.full_name, md.preferred_username, user.email];
+  for (let i = 0; i < cand.length; i++) {
+    if (cand[i] && String(cand[i]).trim()) return String(cand[i]).trim();
+  }
+  return "";
+}
 function syncUserLabel() {
   if (!syncState.user) return "☁️ 로그인";
-  const email = syncState.user.email || "";
-  let name = email.split("@")[0] || "동기화";
+  let name = syncDisplayName(syncState.user);
+  if (!name) name = "동기화";
   if (name.length > 9) name = name.slice(0, 9) + "…";
   return "☁️ " + name;
 }
@@ -4397,7 +4432,7 @@ function syncRenderAuth() {
       guest.style.display = "none";
       user.style.display = "block";
       const em = document.getElementById("syncUserEmail");
-      if (em) em.textContent = syncState.user.email || "";
+      if (em) em.textContent = syncDisplayName(syncState.user) || (syncState.user.email || "");
     } else {
       guest.style.display = "block";
       user.style.display = "none";
@@ -4459,6 +4494,55 @@ async function syncDoAuth() {
   if (btn) btn.disabled = false;
 }
 
+/* 카카오 간편 로그인 (Supabase OAuth) */
+function syncAuthErrorFromUrl() {
+  const h = window.location.hash || "";
+  if (h.indexOf("error") < 0) return "";
+  const m = /error_description=([^&]*)/.exec(h);
+  const code = /error_code=([^&]*)/.exec(h);
+  let msg = "";
+  if (m) { try { msg = decodeURIComponent(m[1].replace(/\+/g, " ")); } catch (e) { msg = m[1]; } }
+  if (!msg && code) msg = code[1];
+  return msg || "카카오 로그인을 마치지 못했어요";
+}
+function syncCleanAuthHash() {
+  const h = window.location.hash || "";
+  if (!h) return;
+  if (h.indexOf("access_token") < 0 && h.indexOf("refresh_token") < 0 && h.indexOf("error") < 0) return;
+  try { history.replaceState(null, "", window.location.pathname + window.location.search); } catch (e) {}
+}
+function syncCurrentPageUrl() {
+  return window.location.origin + window.location.pathname;
+}
+async function syncKakaoLogin() {
+  if (!syncState.client) { syncSay("클라우드에 연결할 수 없어요", "err"); return; }
+  const btn = document.getElementById("kakaoLoginBtn");
+  if (btn) btn.disabled = true;
+  syncSay("카카오 로그인 화면으로 이동 중…", "");
+  try {
+    const res = await syncState.client.auth.signInWithOAuth({
+      provider: "kakao",
+      options: { redirectTo: syncCurrentPageUrl() }
+    });
+    if (res && res.error) throw new Error(res.error.message || "카카오 로그인 오류");
+    /* 성공하면 브라우저가 카카오 로그인 화면으로 이동합니다. */
+  } catch (e) {
+    syncSay(syncErrKo(e && e.message), "err");
+    if (btn) btn.disabled = false;
+  }
+}
+
+async function syncOnSignedIn() {
+  syncCleanAuthHash();
+  const btn = document.getElementById("kakaoLoginBtn");
+  if (btn) btn.disabled = false;
+  syncSay("연결됐어요. 기록을 확인하는 중…", "ok");
+  const result = await syncReconcile({ silent: false });
+  if (result === "reloaded" || result === "error" || result === "guest") return;
+  syncCloseModal();
+  showToast("☁️ 클라우드에 연결됐어요");
+}
+
 async function syncLogout() {
   if (!syncState.client) return;
   try { await syncState.client.auth.signOut(); } catch (e) {}
@@ -4488,6 +4572,8 @@ function syncWireEvents() {
   if (modal) modal.addEventListener("click", function (e) { if (e.target && e.target.id === "syncModal") syncCloseModal(); });
   const submit = document.getElementById("syncSubmitBtn");
   if (submit) submit.addEventListener("click", syncDoAuth);
+  const kakaoBtn = document.getElementById("kakaoLoginBtn");
+  if (kakaoBtn) kakaoBtn.addEventListener("click", syncKakaoLogin);
   const toggle = document.getElementById("syncModeBtn");
   if (toggle) toggle.addEventListener("click", function () { syncSetMode(syncState.mode === "signin" ? "signup" : "signin"); });
   const pw = document.getElementById("syncPassword");
@@ -4527,13 +4613,15 @@ async function syncBoot() {
   if (!loaded) { syncSetBtn("☁️ 오프라인", ""); return; }
   try {
     syncState.client = window.supabase.createClient(SYNC_URL, SYNC_KEY, {
-      auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: false, storageKey: "nbsync_auth" }
+      auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true, storageKey: "nbsync_auth" }
     });
   } catch (e) {
     syncSetBtn("☁️ 오프라인", "");
     return;
   }
   window.__nbSyncTouch = syncSchedule;
+  const urlErr = syncAuthErrorFromUrl();
+  if (urlErr) { syncCleanAuthHash(); syncSetBtn("☁️ 로그인", ""); }
   let session = null;
   try {
     const r = await syncState.client.auth.getSession();
@@ -4541,17 +4629,32 @@ async function syncBoot() {
   } catch (e) {}
   if (session && session.user) {
     syncState.user = session.user;
+    syncState.reconciledFor = session.user.id;
     syncRenderAuth();
+    syncCleanAuthHash();
     await syncReconcile({ silent: true });
   } else {
     syncRenderAuth();
+    if (urlErr) {
+      syncOpenModal();
+      syncSay(urlErr, "err");
+    }
   }
   syncState.client.auth.onAuthStateChange(function (evt, s) {
     if (evt === "SIGNED_OUT") {
       syncState.user = null;
+      syncState.reconciledFor = null;
       syncRenderAuth();
-    } else if (evt === "TOKEN_REFRESHED" && s && s.user) {
-      syncState.user = s.user;
+      return;
+    }
+    if (!s || !s.user) return;
+    const isNew = !syncState.user || syncState.user.id !== s.user.id;
+    syncState.user = s.user;
+    syncRenderAuth();
+    if (evt === "TOKEN_REFRESHED") return;
+    if (isNew && syncState.reconciledFor !== s.user.id) {
+      syncState.reconciledFor = s.user.id;
+      syncOnSignedIn();
     }
   });
 }
