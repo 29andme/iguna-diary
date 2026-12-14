@@ -114,7 +114,8 @@
   }
   [data-theme="excel"] .hour-input:focus,
   [data-theme="excel"] input[type="text"]:focus,
-  [data-theme="excel"] textarea:focus {
+  [data-theme="excel"] textarea:focus,
+  [data-theme="excel"] .rich-editable:focus {
     outline: none !important;
     box-shadow: inset 0 0 0 1.5px #217346 !important;
     background: #FAFFFC !important;
@@ -364,11 +365,11 @@
   .house-affirm-label { font-size: 11px; font-weight: 700; color: var(--accent); margin-bottom: 5px; }
   .house-affirm-inp {
     width: 100%; border: none; background: transparent; color: var(--text);
-    font-size: 14.5px; font-weight: 700; line-height: 1.5; letter-spacing: -0.01em;
+    font-size: 14.5px; font-weight: 500; line-height: 1.5; letter-spacing: -0.01em;
     text-align: center;
     outline: none; font-family: inherit; overflow: hidden; display: block;
   }
-  .house-affirm-inp::placeholder {
+  .house-affirm-inp:empty::before {
     font-size: 12.5px; font-weight: 400; color: rgba(44,37,32,0.45);
   }
   .house-act-list { display: flex; flex-direction: column; gap: 6px; }
@@ -488,6 +489,24 @@
     font-family: inherit; min-height: 31px;
   }
 
+  .rich-editable {
+    outline: none;
+    white-space: pre-wrap;
+    word-break: break-word;
+    overflow-wrap: break-word;
+    cursor: text;
+  }
+  .rich-editable:empty::before {
+    content: attr(data-placeholder);
+    color: var(--muted);
+    opacity: 0.65;
+    pointer-events: none;
+  }
+  .rich-editable b,
+  .rich-editable strong {
+    font-weight: 800;
+  }
+
   /* Col 2: Todo & Awareness */
   .todo-item {
     display: flex; align-items: center; gap: 8px;
@@ -496,10 +515,12 @@
   }
   .todo-item.done { opacity: 0.65; }
   .todo-item.done input[type="text"],
-  .todo-item.done textarea { text-decoration: line-through; }
+  .todo-item.done textarea,
+  .todo-item.done .rich-editable { text-decoration: line-through; }
   .todo-item input[type="checkbox"] { width: 17px; height: 17px; accent-color: var(--orange); flex-shrink: 0; }
   .todo-item input[type="text"],
-  .todo-item textarea {
+  .todo-item textarea,
+  .todo-item .rich-editable {
     border: none; background: transparent; padding: 2px 4px; font-size: 13px;
     line-height: 1.45; flex: 1; min-width: 0; resize: none; overflow: hidden; font-family: inherit;
   }
@@ -577,7 +598,8 @@
     padding: 5px 8px; background: var(--surface-2); border-radius: 6px;
   }
   .month-item input[type="text"],
-  .month-item textarea {
+  .month-item textarea,
+  .month-item .rich-editable {
     border: none; background: transparent; padding: 2px; font-size: 12px;
     line-height: 1.45; flex: 1; min-width: 0; width: auto;
     resize: none; overflow: hidden; font-family: inherit;
@@ -1050,7 +1072,7 @@
       </div>
       <div style="background:var(--surface-2); border:1px solid var(--border); border-radius:12px; padding:14px 16px; margin-bottom:10px;">
         <div style="font-size:11px; font-weight:700; color:var(--muted); text-align:center; margin-bottom:4px;">✨ 이달의 나 확언</div>
-        <input type="text" id="houseMonthAffirmInput" placeholder="이달의 나에게 전하는 큰 확언을 적어보세요" style="width:100%; border:none; background:transparent; text-align:center; font-size:20px; font-weight:800; color:var(--accent); outline:none; font-family:inherit;" />
+        <div contenteditable="true" id="houseMonthAffirmInput" class="rich-editable" data-placeholder="이달의 나에게 전하는 큰 확언을 적어보세요" style="width:100%; border:none; background:transparent; text-align:center; font-size:20px; font-weight:600; color:var(--accent); outline:none; font-family:inherit; min-height:28px;"></div>
       </div>
       <div style="margin-bottom:6px;">
         <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
@@ -1178,7 +1200,7 @@
           <span id="weekMonthBadge" style="font-size:11.5px; color:var(--muted); font-weight:700;"></span>
         </div>
         <div id="weekRoutineTracker"></div>
-        <textarea rows="1" id="weekGoalInput" placeholder="이번 주 가장 중요한 목표" style="border:none; border-radius:12px; background:var(--accent-soft); color:var(--text); font-size:14px; font-weight:700; line-height:1.45; padding:12px 14px; margin-bottom:10px; width:100%; outline:none; resize:none; overflow:hidden; font-family:inherit;"></textarea>
+        <div contenteditable="true" id="weekGoalInput" class="rich-editable" data-placeholder="이번 주 가장 중요한 목표" style="border:none; border-radius:12px; background:var(--accent-soft); color:var(--text); font-size:14px; font-weight:500; line-height:1.45; padding:12px 14px; margin-bottom:10px; width:100%; outline:none; font-family:inherit; min-height:44px;"></div>
         <div class="date-strip" id="weekStrip" style="display:flex; gap:5px; overflow-x:visible; flex-wrap:wrap;"></div>
         <div class="week-days" id="weekDaysGrid"></div>
       </div>
@@ -1244,7 +1266,7 @@
       </div>
     </div>
 
-    <textarea id="modalAwareFree" placeholder="지금 떠오르는 생각, 감정, 느낀 점을 무엇이든 자유롭게 적어 보세요." style="height:200px; width:100%; background:transparent; border:none; padding:6px 2px; font-family:inherit; font-size:11.5px; line-height:1.65; outline:none; resize:none; overflow-y:auto;"></textarea>
+    <div contenteditable="true" id="modalAwareFree" class="rich-editable" data-placeholder="지금 떠오르는 생각, 감정, 느낀 점을 무엇이든 자유롭게 적어 보세요." style="height:200px; width:100%; background:transparent; border:none; padding:6px 2px; font-family:inherit; font-size:11.5px; line-height:1.65; outline:none; overflow-y:auto;"></div>
 
     <div class="aware-footer">
       <button type="button" class="btn btn-primary" id="saveAwareModalBtn">저장하기</button>
@@ -1602,8 +1624,126 @@ function scrollToNowRow() {
   }
 }
 
-function autoResizeLineInput(el) {
+function sanitizeRichHtml(raw) {
+  const s = String(raw || "");
+  if (!s) return "";
+  const tmp = document.createElement("div");
+  if (!/[<>]/.test(s)) {
+    tmp.textContent = s;
+    return tmp.innerHTML.replace(/\r?\n/g, "<br>");
+  }
+  tmp.innerHTML = s;
+  const walk = (node) => {
+    if (node.nodeType === 3) {
+      return node.nodeValue.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/\r?\n/g, "<br>");
+    }
+    if (node.nodeType !== 1) return "";
+    const tag = node.tagName.toUpperCase();
+    if (tag === "BR") return "<br>";
+    let inner = "";
+    node.childNodes.forEach(ch => { inner += walk(ch); });
+    if (tag === "B" || tag === "STRONG") {
+      return inner ? `<b>${inner}</b>` : "";
+    }
+    if (tag === "DIV" || tag === "P" || tag === "LI") {
+      if (!inner || inner === "<br>") return "<br>";
+      return inner + "<br>";
+    }
+    return inner;
+  };
+  let out = "";
+  const kids = Array.from(tmp.childNodes);
+  kids.forEach((ch, i) => {
+    const part = walk(ch);
+    if (i > 0 && ch.nodeType === 1 && (ch.tagName === "DIV" || ch.tagName === "P") && out && !out.endsWith("<br>")) {
+      out += "<br>";
+    }
+    out += part;
+  });
+  return out.replace(/(<br>)+$/g, "");
+}
+function stripRichTags(raw) {
+  const s = String(raw || "");
+  if (!s) return "";
+  if (!/[<>]/.test(s)) return s;
+  const tmp = document.createElement("div");
+  tmp.innerHTML = s.replace(/<br\s*\/?>/gi, "\n").replace(/<\/(div|p|li)>/gi, "\n");
+  return (tmp.textContent || "").replace(/\n+$/g, "");
+}
+function defineRichProperty(el) {
+  if (!el || el._richDefined) return el;
+  el._richDefined = true;
+  el.classList.add("rich-editable");
+  el.setAttribute("contenteditable", "true");
+  Object.defineProperty(el, "value", {
+    configurable: true,
+    get() {
+      const html = sanitizeRichHtml(this.innerHTML);
+      if (!/<b>/i.test(html)) {
+        return stripRichTags(html);
+      }
+      return html;
+    },
+    set(v) {
+      const val = String(v || "");
+      if (/<(b|strong|br)\b/i.test(val)) {
+        this.innerHTML = sanitizeRichHtml(val);
+      } else {
+        this.textContent = val;
+      }
+    }
+  });
+  el.addEventListener("paste", (e) => {
+    const text = (e.clipboardData || window.clipboardData)?.getData("text/plain");
+    if (typeof text === "string") {
+      e.preventDefault();
+      document.execCommand("insertText", false, text);
+    }
+  });
+  el.addEventListener("input", () => {
+    if (!stripRichTags(el.innerHTML).trim() && !/<b>/i.test(el.innerHTML)) {
+      el.innerHTML = "";
+    }
+  });
+  return el;
+}
+function makeRichDiv(className, placeholder, value) {
+  const el = document.createElement("div");
+  el.className = className || "";
+  if (placeholder) el.dataset.placeholder = placeholder;
+  defineRichProperty(el);
+  if (value !== undefined) el.value = value;
+  return el;
+}
+function placeCaretAtEnd(el) {
   if (!el) return;
+  el.focus();
+  try {
+    const range = document.createRange();
+    range.selectNodeContents(el);
+    range.collapse(false);
+    const sel = window.getSelection();
+    sel.removeAllRanges();
+    sel.addRange(range);
+  } catch (_) {}
+}
+if (!window._richBoldShortcutBound) {
+  window._richBoldShortcutBound = true;
+  document.addEventListener("keydown", (e) => {
+    if (!(e.ctrlKey || e.metaKey) || (e.key || "").toLowerCase() !== "b") return;
+    const t = e.target;
+    if (!t || !t.isContentEditable) return;
+    e.preventDefault();
+    document.execCommand("bold", false, null);
+    t.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+}
+defineRichProperty(document.getElementById("modalAwareFree"));
+defineRichProperty(document.getElementById("weekGoalInput"));
+defineRichProperty(document.getElementById("houseMonthAffirmInput"));
+
+function autoResizeLineInput(el) {
+  if (!el || el.isContentEditable) return;
   el.style.height = "auto";
   el.style.height = el.scrollHeight + "px";
 }
@@ -1635,16 +1775,13 @@ function renderTimeline(scrollToNow = false) {
     row.innerHTML = isNow
       ? `<div class="hour-label"><span class="now-pill">NOW</span><span>${label}</span></div>`
       : `<div class="hour-label">${label}</div>`;
-    const inp = document.createElement("textarea");
-    inp.rows = 1;
+    const inp = makeRichDiv("hour-input", isNow ? "지금 집중할 일" : (h === 5 ? "기상 · 모닝 루틴" : ""));
     if (!data.hourStatus) data.hourStatus = {};
     const st = data.hourStatus[hh] || "";
     const combinedVal = [data.hours[hh] || "", (data.hourNotes && data.hourNotes[hh]) || ""].filter(Boolean).join(" · ");
-    const hasTxt = !!combinedVal.trim();
+    const hasTxt = !!stripRichTags(combinedVal).trim();
 
-    inp.className = "hour-input";
     inp.dataset.hour = String(h);
-    inp.placeholder = isNow ? "지금 집중할 일" : (h === 5 ? "기상 · 모닝 루틴" : "");
     inp.value = combinedVal;
     if (st === "O") { inp.style.textDecoration = "line-through"; inp.style.color = "var(--muted)"; }
     else if (st === "T") { inp.style.color = "var(--orange)"; }
@@ -1656,7 +1793,7 @@ function renderTimeline(scrollToNow = false) {
     inp.style.flex = "1";
     inp.style.minWidth = "0";
 
-    const taskTitle = inp.value.trim() || `${hh}:00 할일`;
+    const taskTitle = stripRichTags(inp.value).trim() || `${hh}:00 할일`;
     const timelineLinkedIdx = (typeof awareEntries !== "undefined")
       ? awareEntries.findIndex(en => en.date === activeDay && en.plan && en.plan.trim() === taskTitle)
       : -1;
@@ -1674,7 +1811,7 @@ function renderTimeline(scrollToNow = false) {
       ? `height:20px; border-radius:999px; padding:0 6px; font-size:10px; font-weight:700; cursor:pointer; font-family:inherit; display:${hasTxt ? "inline-flex" : "none"}; align-items:center; justify-content:center; border:1px solid var(--orange); background:var(--orange-soft); color:var(--orange); white-space:nowrap; margin-right:4px; flex-shrink:0;`
       : `height:20px; border-radius:999px; padding:0 6px; font-size:10px; font-weight:600; cursor:pointer; font-family:inherit; display:${hasTxt ? "inline-flex" : "none"}; align-items:center; justify-content:center; border:1px solid var(--border); background:transparent; color:var(--muted); white-space:nowrap; margin-right:4px; flex-shrink:0;`;
     btnAware.addEventListener("click", () => {
-      openAwareDialogue(inp.value.trim() || `${hh}:00 할일`);
+      openAwareDialogue(stripRichTags(inp.value).trim() || `${hh}:00 할일`);
     });
     taskWrap.append(inp, btnAware);
 
@@ -1730,7 +1867,7 @@ function renderTimeline(scrollToNow = false) {
     actWrap.appendChild(actInner);
 
     const refreshAct = () => {
-      const show = !!inp.value.trim();
+      const show = !!stripRichTags(inp.value).trim();
       actInner.style.visibility = show ? "visible" : "hidden";
       btnAware.style.display = show ? "inline-flex" : "none";
     };
@@ -1884,17 +2021,16 @@ function renderTodos() {
       areaBadge.innerHTML = `<span class="routine-dot" style="width:6px;height:6px;background:${pal.accent};"></span>${escapeHtml(td.areaTitle)}`;
     }
 
-    const inp = document.createElement("textarea");
-    inp.rows = 1; inp.value = td.text; inp.placeholder = "실행할 계획";
+    const inp = makeRichDiv("", "실행할 계획", td.text);
     inp.addEventListener("input", () => {
-      autoResizeLineInput(inp);
       td.text = inp.value;
       safeSet("nb_days_v1", JSON.stringify(daysData));
       updateProgress();
     });
 
+    const todoPlain = stripRichTags(td.text).trim();
     const linkedIdx = (typeof awareEntries !== "undefined")
-      ? awareEntries.findIndex(en => en.date === activeDay && en.plan && td.text && en.plan.trim() === td.text.trim())
+      ? awareEntries.findIndex(en => en.date === activeDay && en.plan && todoPlain && en.plan.trim() === todoPlain)
       : -1;
     const todoHasAware = linkedIdx !== -1 && Boolean(
       (awareEntries[linkedIdx].free && awareEntries[linkedIdx].free.trim()) ||
@@ -1909,7 +2045,7 @@ function renderTodos() {
     awareBtn.className = todoHasAware ? "btn-aware" : "btn-aware is-empty";
     awareBtn.textContent = "메모";
     awareBtn.title = "계획을 실행하지 못했거나 주저될 때 내면과 대화하기";
-    awareBtn.addEventListener("click", () => openAwareDialogue((td.text || "").trim() || "오늘의 계획"));
+    awareBtn.addEventListener("click", () => openAwareDialogue(stripRichTags(td.text).trim() || "오늘의 계획"));
 
     const del = document.createElement("button");
     del.className = "del-btn"; del.textContent = "×";
@@ -1934,7 +2070,7 @@ function renderTodos() {
       if (previewTxt) {
         const subNote = document.createElement("div");
         subNote.style.cssText = "margin:-1px 0 6px 24px; padding:6px 10px; border-left:2px solid var(--orange); background:var(--surface-2); border-radius:0 8px 8px 0; font-size:12px; color:var(--text); white-space:pre-wrap; line-height:1.5; cursor:pointer;";
-        subNote.textContent = previewTxt;
+        subNote.innerHTML = sanitizeRichHtml(previewTxt);
         subNote.addEventListener("click", () => openEditAwareDialogue(linkedIdx));
         tl.appendChild(subNote);
       }
@@ -2293,9 +2429,7 @@ function openEditAwareDialogue(idx) {
   document.getElementById("saveAwareModalBtn").textContent = "수정 내용 저장하기";
   document.getElementById("awareModal").classList.add("open");
   requestAnimationFrame(() => {
-    ta.focus();
-    const len = ta.value.length;
-    ta.setSelectionRange(len, len);
+    placeCaretAtEnd(ta);
     ta.scrollTop = ta.scrollHeight;
   });
 }
@@ -2304,7 +2438,7 @@ document.getElementById("cancelAwareModalBtn").addEventListener("click", () => d
 
 document.getElementById("saveAwareModalBtn").addEventListener("click", () => {
   const freeVal = document.getElementById("modalAwareFree").value.trim();
-  if (!freeVal) {
+  if (!stripRichTags(freeVal).trim()) {
     if (typeof showToast === "function") showToast("느낀 점을 편하게 한 줄만 적어 주세요");
     return;
   }
@@ -2341,7 +2475,7 @@ function renderAwareList() {
           <span style="font-size:11px; font-weight:700; color:var(--orange);">📅 ${en.date}${planLabel}</span>
           <button class="del-btn" style="font-size:13px;">×</button>
         </div>
-        <div style="font-size:12.5px; color:var(--text); white-space:pre-wrap; line-height:1.55;">${esc(en.free)}</div>
+        <div style="font-size:12.5px; color:var(--text); white-space:pre-wrap; line-height:1.55;">${sanitizeRichHtml(en.free)}</div>
       `;
     } else {
       const desireHtml = en.desire
@@ -2743,12 +2877,11 @@ function renderMonthMemoList() {
     const cs = getColorStyle(m.color);
     row.style.background = cs.bg;
     row.style.color = "#2C2520";
-    const inp = document.createElement("textarea"); inp.rows = 1; inp.value = m.text;
+    const inp = makeRichDiv("", "", m.text);
     inp.style.color = "#2C2520";
     inp.dataset.memoIdx = String(idx);
     inp.addEventListener("focus", () => { focusedMemoIdx = idx; });
     inp.addEventListener("input", () => {
-      autoResizeLineInput(inp);
       items[idx].text = inp.value; monthMemos[selectedDate] = items;
       safeSet("nb_month_memos_v1", JSON.stringify(monthMemos));
       renderCalendarGrid();
@@ -3113,7 +3246,7 @@ function renderWeek() {
         txtSpan.style.background = pal.soft;
         txtSpan.style.borderLeft = `3px solid ${pal.accent}`;
         if (td.done) { txtSpan.style.textDecoration = "line-through"; txtSpan.style.opacity = "0.6"; }
-        txtSpan.textContent = td.text;
+        txtSpan.innerHTML = sanitizeRichHtml(td.text);
         const rmBtn = document.createElement("button");
         rmBtn.type = "button";
         rmBtn.className = "week-routine-line-rm";
@@ -4247,12 +4380,8 @@ function renderHouse() {
     const affWrap = document.createElement("div");
     affWrap.className = "house-affirm-wrap";
     affWrap.style.background = pal.row;
-    const affInp = document.createElement("textarea");
-    affInp.className = "house-affirm-inp";
-    affInp.rows = 1;
+    const affInp = makeRichDiv("house-affirm-inp", "나는 어떤 사람이 되고 싶은지 확언을 적어보세요", area.affirm || "");
     affInp.style.color = "#1C1B19";
-    affInp.placeholder = "나는 어떤 사람이 되고 싶은지 확언을 적어보세요";
-    affInp.value = area.affirm || "";
     const autoResizeAff = () => {
       affInp.style.height = "auto";
       affInp.style.height = Math.max(22, affInp.scrollHeight) + "px";
@@ -4292,14 +4421,10 @@ function renderHouse() {
       row.className = "house-act-row";
       row.style.background = pal.row;
 
-      const actInp = document.createElement("textarea");
-      actInp.rows = 1;
-      actInp.className = "house-act-inp";
+      const actInp = makeRichDiv("house-act-inp", "필요한 행동 (예: 아침 스트레칭 15분)", act.text || "");
       actInp.style.color = "#2C2520";
       actInp.style.borderBottomColor = pal.border;
-      actInp.placeholder = "필요한 행동 (예: 아침 스트레칭 15분)";
-      actInp.value = act.text || "";
-      actInp.addEventListener("input", () => { autoResizeLineInput(actInp); act.text = actInp.value; safeSet("nb_house_v1", JSON.stringify(houseData)); });
+      actInp.addEventListener("input", () => { act.text = actInp.value; safeSet("nb_house_v1", JSON.stringify(houseData)); });
       requestAnimationFrame(() => autoResizeLineInput(actInp));
 
       const freqSel = document.createElement("select");
