@@ -911,6 +911,7 @@
     max-height: 200px !important;
     resize: none !important;
     overflow-y: auto !important;
+    overscroll-behavior: contain !important;
   }
 
   /* Cloud Sync */
@@ -2203,6 +2204,31 @@ let awareEntries = JSON.parse(safeGet("nb_aware_v1", "null")) || [
 function autoResizeAwareFree() {
   // 고정 높이(200px)에서 내부 스크롤로 동작
 }
+(function setupAwareTextareaScroll() {
+  const ta = document.getElementById("modalAwareFree");
+  if (!ta) return;
+  ta.addEventListener("wheel", (e) => {
+    if (ta.scrollHeight <= ta.clientHeight) return;
+    e.preventDefault();
+    e.stopPropagation();
+    ta.scrollTop += e.deltaY;
+  }, { passive: false });
+  let savedScrollTop = 0;
+  ta.addEventListener("scroll", () => {
+    savedScrollTop = ta.scrollTop;
+  });
+  ta.addEventListener("pointerdown", () => {
+    savedScrollTop = ta.scrollTop;
+  });
+  ta.addEventListener("focus", () => {
+    const keep = savedScrollTop;
+    requestAnimationFrame(() => {
+      if (keep > 0 && ta.scrollTop === 0) {
+        ta.scrollTop = keep;
+      }
+    });
+  });
+})();
 
 function setAwareGuideOpen(open) {
   const body = document.getElementById("awareGuideBody");
@@ -2261,11 +2287,17 @@ function openEditAwareDialogue(idx) {
   }
   targetAwarePlanTitle = planTitle;
   document.getElementById("modalTodoTitle").textContent = planTitle;
-  document.getElementById("modalAwareFree").value = freeBody;
+  const ta = document.getElementById("modalAwareFree");
+  ta.value = freeBody;
   setAwareGuideOpen(false);
   document.getElementById("saveAwareModalBtn").textContent = "수정 내용 저장하기";
   document.getElementById("awareModal").classList.add("open");
-  requestAnimationFrame(autoResizeAwareFree);
+  requestAnimationFrame(() => {
+    ta.focus();
+    const len = ta.value.length;
+    ta.setSelectionRange(len, len);
+    ta.scrollTop = ta.scrollHeight;
+  });
 }
 document.getElementById("closeAwareModalBtn").addEventListener("click", () => document.getElementById("awareModal").classList.remove("open"));
 document.getElementById("cancelAwareModalBtn").addEventListener("click", () => document.getElementById("awareModal").classList.remove("open"));
