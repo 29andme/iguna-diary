@@ -4770,6 +4770,8 @@ async function syncPush() {
     syncState.savedTimer = setTimeout(function () {
       if (!syncState.pushing && !syncState.timer) syncSetBtn(syncUserLabel(), "");
     }, 2200);
+    /* 🛡️ 하루 1회 자동 백업 — 실패해도 위 저장 흐름에는 영향 없음 */
+    try { await syncDailyBackup(); } catch (e) { console.warn("backup skip", e); }
   } else {
     syncSetBtn("☁️ 저장 실패", "state-error");
     syncStatusText("저장 실패: " + errMsg);
@@ -4777,6 +4779,27 @@ async function syncPush() {
       syncState.pending = false;
       setTimeout(syncPush, 5000);
     }
+  }
+}
+
+/* 🛡️ 매일 1회 백업 스냅샷 (public.diary_backups)
+   - diary_sync 저장이 성공한 직후에만 시도한다
+   - KST 오늘 날짜로 하루 한 번만 남기고, 같은 날 다시 저장하면 그날 백업을 덮어쓴다
+   - 어떤 오류가 나도 조용히 넘어가고 메인 저장 흐름을 막지 않는다 */
+async function syncDailyBackup() {
+  if (!syncState.client || !syncState.user) return;
+  try {
+    const today = getNowKst().dateStr;
+    if (syncReadRaw("nb_last_backup_date") === today) return;
+    const payload = nbBuildPayload();
+    const res = await syncState.client.from("diary_backups").upsert(
+      { user_id: syncState.user.id, backup_date: today, payload: payload },
+      { onConflict: "user_id,backup_date" }
+    );
+    if (res && res.error) throw new Error(res.error.message || res.error.details || "백업 실패");
+    syncWriteRaw("nb_last_backup_date", today);
+  } catch (e) {
+    console.warn("backup skip", e);
   }
 }
 
