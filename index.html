@@ -984,6 +984,28 @@
   }
   .sync-user-email { font-size: 13.5px; font-weight: 700; word-break: break-all; }
   .sync-hint { font-size: 11.5px; color: var(--muted); line-height: 1.55; }
+  /* 🛡️ 백업에서 되돌리기 */
+  .sync-backup { margin-top: 16px; padding-top: 14px; border-top: 1px dashed var(--border); }
+  .sync-backup-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .sync-backup-head strong { font-size: 12.5px; color: var(--text); }
+  .sync-backup-load {
+    border: 1px solid var(--border); background: var(--surface); color: var(--muted);
+    font-family: inherit; font-size: 11.5px; padding: 5px 9px; border-radius: 8px;
+    cursor: pointer; touch-action: manipulation;
+  }
+  .sync-backup-load[disabled] { opacity: .55; }
+  .sync-backup-list { margin-top: 9px; display: flex; flex-direction: column; gap: 6px; max-height: 186px; overflow-y: auto; }
+  .sync-backup-item {
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    width: 100%; box-sizing: border-box; text-align: left; font-family: inherit;
+    border: 1px solid var(--border); background: var(--surface); color: var(--text);
+    font-size: 12.5px; padding: 8px 10px; border-radius: 10px; cursor: pointer;
+    touch-action: manipulation;
+  }
+  .sync-backup-item.picked { border-color: var(--orange); background: var(--surface-2); }
+  .sync-backup-item small { color: var(--muted); font-size: 10.5px; }
+  .sync-backup-confirm { margin-top: 10px; padding: 10px; border-radius: 10px; background: var(--surface-2); }
+  .sync-backup-confirm .sync-hint { margin: 0 0 9px; color: var(--text); }
 
   /* 카카오 로그인 버튼 (카카오 공식 스타일) */
   .kakao-login-btn {
@@ -1399,6 +1421,24 @@
       <div class="sync-actions">
         <button class="btn" id="syncNowBtn" type="button">지금 동기화</button>
         <button class="btn" id="syncLogoutBtn" type="button">로그아웃</button>
+      </div>
+
+      <!-- 🛡️ 백업에서 되돌리기 -->
+      <div class="sync-backup" id="syncBackupBox">
+        <div class="sync-backup-head">
+          <strong>🛡️ 백업에서 되돌리기</strong>
+          <button class="sync-backup-load" id="syncBackupLoadBtn" type="button">백업 목록 보기</button>
+        </div>
+        <div class="sync-backup-list" id="syncBackupList"></div>
+        <div class="sync-backup-confirm" id="syncBackupConfirm" style="display:none;">
+          <p class="sync-hint" id="syncBackupConfirmText"></p>
+          <div class="sync-actions">
+            <button class="btn btn-primary" id="syncBackupConfirmBtn" type="button">합쳐서 되돌리기</button>
+            <button class="btn" id="syncBackupCancelBtn" type="button">취소</button>
+          </div>
+        </div>
+        <div class="sync-msg" id="syncBackupMsg"></div>
+        <p class="sync-hint" style="margin:0;">되돌리기는 그날 백업 내용을 <strong>지금 기록에 더하는</strong> 방식이에요. 지금 있는 기록은 지워지지 않아요.</p>
       </div>
       <p class="sync-hint" style="margin-top:12px;">
         로그아웃해도 이 브라우저의 기록은 그대로 남아요. 다만 로그아웃 상태에서는 클라우드에 저장되지 않아요.
@@ -4948,7 +4988,7 @@ handleMobileTab("month");
 const SYNC_URL = "https://akefdukmhhrqlqbecngk.supabase.co";
 const SYNC_KEY = "sb_publishable_LpCtCX2Jk2W8a6m9U41X7g_za7pDYV7";
 
-const syncState = { client: null, user: null, mode: "signin", timer: null, savedTimer: null, pushing: false, pending: false, reconciledFor: null, authBusy: false };
+const syncState = { client: null, user: null, mode: "signin", timer: null, savedTimer: null, pushing: false, pending: false, reconciledFor: null, authBusy: false, ready: false, cloudSig: "" };
 
 function syncAvailable() {
   return (typeof window.supabase !== "undefined") && window.supabase && (typeof window.supabase.createClient === "function");
@@ -4956,6 +4996,9 @@ function syncAvailable() {
 
 function syncReadRaw(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
 function syncWriteRaw(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
+
+/* 🛡️ 이 기기 안에만 두는 키 — 클라우드로 보내지도, 클라우드에서 받지도 않는다 */
+const NB_SYNC_LOCAL_ONLY = { "nb_last_backup_date": 1, "nb_pre_restore_v1": 1 };
 
 function nbCollectKeys() {
   const out = [];
@@ -4965,6 +5008,7 @@ function nbCollectKeys() {
       if (!k) continue;
       if (k.indexOf("nb_") !== 0) continue;
       if (k.indexOf("nbsync") === 0) continue;
+      if (NB_SYNC_LOCAL_ONLY[k]) continue;
       out.push(k);
     }
   } catch (e) {}
@@ -4985,6 +5029,7 @@ function nbApplyPayload(p) {
   let changed = 0;
   Object.keys(p.data).forEach(k => {
     if (k.indexOf("nb_") !== 0 || k.indexOf("nbsync") === 0) return;
+    if (NB_SYNC_LOCAL_ONLY[k]) return;
     const v = p.data[k];
     if (typeof v !== "string") return;
     if (syncReadRaw(k) === v) return;
@@ -4993,6 +5038,132 @@ function nbApplyPayload(p) {
   });
   return changed;
 }
+
+/* ==== NB-MERGE-START ====
+   🛡️ 안전 병합 유틸
+   원칙: 클라우드에 있는 내용은 이 기기에 없는 한 절대 지우지 않는다.
+   - 빈 값({}·[]·"")은 기존 기록을 지우지 못한다
+   - 날짜/키 단위로 양쪽을 합치고, 같은 항목은 중복을 지워 하나만 남긴다
+   - 양쪽에 같은 키가 있고 둘 다 내용이 있으면 '지금 이 기기' 쪽을 남긴다 */
+function nbIsEmptyVal(v) {
+  if (v === null || v === undefined) return true;
+  if (typeof v === "string") return v.trim() === "";
+  if (Array.isArray(v)) return v.length === 0;
+  if (typeof v === "object") return Object.keys(v).length === 0;
+  return false;
+}
+function nbParseMaybe(v) {
+  if (typeof v !== "string") return undefined;
+  if (!v.trim()) return undefined;
+  try {
+    const o = JSON.parse(v);
+    return (o === null || o === undefined) ? undefined : o;
+  } catch (e) { return undefined; }
+}
+function nbCanonJson(s) {
+  try { return JSON.stringify(JSON.parse(s)); } catch (e) { return String(s); }
+}
+function nbPayloadDataSignature(data) {
+  const keys = Object.keys(data || {}).filter(function (k) {
+    return k.indexOf("nb_") === 0 && k.indexOf("nbsync") !== 0 && !NB_SYNC_LOCAL_ONLY[k];
+  }).sort();
+  return keys.map(function (k) { return k + "=" + nbCanonJson(data[k]); }).join("\n");
+}
+function nbItemKey(it) {
+  if (it === null || it === undefined) return "v:";
+  if (typeof it !== "object") return "v:" + String(it);
+  if (it.id !== undefined && it.id !== null && it.id !== "") return "id:" + String(it.id);
+  return "t:" + [it.date, it.text, it.title, it.label, it.notice, it.love, it.hour].map(function (x) {
+    return (x === undefined || x === null) ? "" : String(x).trim();
+  }).join("\u00a6");
+}
+function nbUnionList(a, b) {
+  const out = [];
+  const seen = {};
+  function pushAll(arr) {
+    if (!Array.isArray(arr)) return;
+    arr.forEach(function (it) {
+      if (it === null || it === undefined) return;
+      if (typeof it === "string" && !it.trim()) return;
+      if (typeof it === "object" && nbIsEmptyVal(it)) return;
+      const k = nbItemKey(it);
+      if (seen[k]) return;
+      seen[k] = 1;
+      out.push(it);
+    });
+  }
+  pushAll(a); pushAll(b);
+  return out;
+}
+function nbMergeDeep(localV, cloudV) {
+  if (nbIsEmptyVal(localV)) return cloudV;
+  if (nbIsEmptyVal(cloudV)) return localV;
+  if (Array.isArray(localV) || Array.isArray(cloudV)) return nbUnionList(localV, cloudV);
+  if (typeof localV === "object" && typeof cloudV === "object") {
+    const out = {};
+    Object.keys(cloudV).forEach(function (k) { out[k] = cloudV[k]; });
+    Object.keys(localV).forEach(function (k) {
+      if (!(k in out)) { out[k] = localV[k]; return; }
+      out[k] = nbMergeDeep(localV[k], out[k]);
+    });
+    return out;
+  }
+  return localV;
+}
+function nbMergeWeeks(localArr, cloudArr) {
+  const keyOf = function (w) { return (w && (w.startDate || w.id)) ? String(w.startDate || w.id) : ""; };
+  const map = {};
+  const order = [];
+  (Array.isArray(cloudArr) ? cloudArr : []).forEach(function (w) {
+    const k = keyOf(w); if (!k) return;
+    if (!(k in map)) order.push(k);
+    map[k] = w;
+  });
+  (Array.isArray(localArr) ? localArr : []).forEach(function (w) {
+    const k = keyOf(w); if (!k) return;
+    if (!(k in map)) { order.push(k); map[k] = w; return; }
+    const cw = map[k] || {};
+    const merged = Object.assign({}, cw, w);
+    merged.days = nbMergeDeep(w.days || {}, cw.days || {});
+    if (nbIsEmptyVal(w.goal) && !nbIsEmptyVal(cw.goal)) merged.goal = cw.goal;
+    map[k] = merged;
+  });
+  return order.map(function (k) { return map[k]; });
+}
+/* 키 하나를 합친다. localRaw·cloudRaw는 localStorage에 든 문자열 */
+function nbMergeRawValue(key, localRaw, cloudRaw) {
+  if (localRaw === cloudRaw) return localRaw;
+  const Lp = nbParseMaybe(localRaw);
+  const Cp = nbParseMaybe(cloudRaw);
+  if (Lp === undefined) return nbIsEmptyVal(localRaw) ? cloudRaw : localRaw; /* JSON이 아닌 값(테마 등) */
+  if (Cp === undefined) return localRaw;
+  if (nbIsEmptyVal(Lp)) return cloudRaw;   /* 🛡️ 이 기기가 비었으면 클라우드를 지키다 */
+  if (nbIsEmptyVal(Cp)) return localRaw;
+  if (key === "nb_weeks_v1") return JSON.stringify(nbMergeWeeks(Lp, Cp));
+  const merged = nbMergeDeep(Lp, Cp);
+  if (merged === undefined || merged === null) return localRaw;
+  if (nbIsEmptyVal(merged)) return cloudRaw;
+  return JSON.stringify(merged);
+}
+/* 클라우드 데이터 위에 이 기기 데이터를 키별로 합쳐 새 payload.data를 만든다 */
+function nbMergePayloadData(cloudData) {
+  const cloud = (cloudData && typeof cloudData === "object") ? cloudData : {};
+  const out = {};
+  Object.keys(cloud).forEach(function (k) {
+    if (k.indexOf("nb_") !== 0 || k.indexOf("nbsync") === 0) return;
+    if (NB_SYNC_LOCAL_ONLY[k]) return;
+    if (typeof cloud[k] !== "string") return;
+    out[k] = cloud[k];
+  });
+  nbCollectKeys().forEach(function (k) {
+    const lv = syncReadRaw(k);
+    if (typeof lv !== "string") return;
+    if (!(k in out)) { if (!nbIsEmptyVal(lv)) out[k] = lv; return; }
+    out[k] = nbMergeRawValue(k, lv, out[k]);
+  });
+  return out;
+}
+/* ==== NB-MERGE-END ==== */
 
 function syncBtnEl() { return document.getElementById("syncBtn"); }
 function syncSetBtn(label, cls) {
@@ -5046,6 +5217,9 @@ function syncErrKo(msg) {
 /* 자동 저장 (디바운스 1초) */
 function syncSchedule() {
   if (!syncState.client || !syncState.user) return;
+  /* 🛡️ 첫 병합 전에는 '변경됨' 표시를 켜지 않는다
+     — 탭 전환·날짜 선택 같은 화면 조작만으로 클라우드를 덮어쓰지 않도록 */
+  if (!syncState.ready) return;
   syncWriteRaw("nbsync_dirty", "1");
   syncSetBtn("☁️ 저장 중…", "state-saving");
   syncStatusText("☁️ 저장 중…");
@@ -5053,24 +5227,43 @@ function syncSchedule() {
   syncState.timer = setTimeout(syncPush, 1000);
 }
 
-async function syncPush() {
+async function syncPush(opts) {
   if (!syncState.client || !syncState.user) return;
   if (syncState.pushing) { syncState.pending = true; return; }
   syncState.pushing = true;
   syncState.timer = null;
   let ok = false;
   let errMsg = "";
+  let sig = "";
   try {
     const payload = nbBuildPayload();
+    /* 🛡️ 올릴 기록이 하나도 없으면 클라우드를 건드리지 않는다 */
+    if (!Object.keys(payload.data).length) throw new Error("EMPTY_LOCAL");
+    sig = nbPayloadDataSignature(payload.data);
+    /* 🛡️ 클라우드와 내용이 이미 같으면 쓰지 않는다 */
+    if (!(opts && opts.force) && syncState.cloudSig && sig === syncState.cloudSig) {
+      syncState.pushing = false;
+      try { localStorage.removeItem("nbsync_dirty"); } catch (e) {}
+      syncSetBtn("☁️ 저장됨", "state-saved");
+      syncStatusText("☁️ 마지막 저장 " + syncNowTimeStr());
+      return "same";
+    }
     const size = JSON.stringify(payload).length;
     if (size > 9000000) throw new Error("기록 용량이 너무 커요 (" + (Math.round(size / 1024 / 102.4) / 10) + "MB) — 이미지를 줄여 주세요");
     const res = await syncState.client.from("diary_sync").upsert({ user_id: syncState.user.id, payload: payload }, { onConflict: "user_id" });
     if (res && res.error) throw new Error(res.error.message || res.error.details || "저장 실패");
     ok = true;
+    syncState.cloudSig = sig;
   } catch (e) {
     errMsg = (e && e.message) ? e.message : String(e);
   }
   syncState.pushing = false;
+  if (errMsg === "EMPTY_LOCAL") {
+    try { localStorage.removeItem("nbsync_dirty"); } catch (e) {}
+    syncSetBtn(syncUserLabel(), "");
+    syncStatusText("☁️ 올릴 기록이 없어 클라우드는 그대로 두었어요");
+    return "skip";
+  }
   if (ok) {
     try { localStorage.removeItem("nbsync_dirty"); } catch (e) {}
     syncSetBtn("☁️ 저장됨", "state-saved");
@@ -5119,7 +5312,17 @@ async function syncFetchRow() {
   return res ? res.data : null;
 }
 
-/* 로그인/부팅 후: 클라우드가 비어 있으면 이 기기 기록을 올리고, 있으면 내려받는다 */
+/* 🛡️ 로그인/부팅 후: 항상 클라우드 기록을 먼저 받아와 키별로 병합하고, 달라진 부분만 올린다
+   - 이 기기가 비었거나 새 기기여도 클라우드 기록을 지우지 않는다
+   - 로그인 전 화면 조작으로 켜진 nbsync_dirty 때문에 통째로 덮어쓰던 예전 동작을 없앴다 */
+function syncReloadAllowed() {
+  try {
+    const last = Number(sessionStorage.getItem("nbsync_reloaded_at") || 0);
+    if (last && (Date.now() - last) < 8000) return false;
+    sessionStorage.setItem("nbsync_reloaded_at", String(Date.now()));
+  } catch (e) {}
+  return true;
+}
 async function syncReconcile(opts) {
   if (!syncState.client || !syncState.user) return "guest";
   let row = null;
@@ -5130,29 +5333,158 @@ async function syncReconcile(opts) {
     syncStatusText("연결 오류: " + syncErrKo(e && e.message));
     return "error";
   }
-  const cloudData = (row && row.payload && row.payload.data) ? row.payload.data : null;
-  const cloudKeys = cloudData ? Object.keys(cloudData).filter(k => k.indexOf("nb_") === 0) : [];
-  const dirty = syncReadRaw("nbsync_dirty") === "1";
+  const cloudData = (row && row.payload && row.payload.data) ? row.payload.data : {};
+  const cloudKeys = Object.keys(cloudData).filter(function (k) {
+    return k.indexOf("nb_") === 0 && !NB_SYNC_LOCAL_ONLY[k];
+  });
 
+  /* 클라우드가 비어 있을 때만 이 기기 기록을 올린다 */
   if (cloudKeys.length === 0) {
     if (!(opts && opts.silent)) syncStatusText("☁️ 이 기기의 기록을 클라우드에 올리는 중…");
-    await syncPush();
-    return "uploaded";
+    syncState.cloudSig = "";
+    syncState.ready = true;
+    const r = await syncPush();
+    if (r !== "skip") { syncState.ready = true; return "uploaded"; }
+    return "synced";
   }
-  if (dirty) {
-    await syncPush();
-    return "pushed";
+
+  /* 🛡️ 병합: 클라우드 + 이 기기 */
+  if (!(opts && opts.silent)) syncStatusText("☁️ 클라우드 기록과 합치는 중…");
+  const mergedData = nbMergePayloadData(cloudData);
+  const cloudSig = nbPayloadDataSignature(cloudData);
+  const mergedSig = nbPayloadDataSignature(mergedData);
+  syncState.cloudSig = cloudSig;
+  const changedLocal = nbApplyPayload({ v: 1, data: mergedData });
+  syncState.ready = true;
+
+  let pushed = false;
+  if (mergedSig !== cloudSig) {
+    if (!(opts && opts.silent)) syncStatusText("☁️ 합친 기록을 클라우드에 저장하는 중…");
+    const r = await syncPush({ force: true });
+    pushed = (r === "pushed");
   }
-  const changed = nbApplyPayload(row.payload);
-  if (changed > 0) {
+  if (changedLocal > 0) {
     syncSetBtn("☁️ 불러오는 중…", "state-saving");
     syncStatusText("☁️ 클라우드 기록을 불러오는 중…");
+    if (!syncReloadAllowed()) {
+      syncSetBtn(syncUserLabel(), "");
+      syncStatusText("☁️ 기록을 합쳐 두었어요 · 화면을 다시 열면 보여요");
+      return "merged";
+    }
     location.reload();
     return "reloaded";
   }
   syncSetBtn(syncUserLabel(), "");
-  syncStatusText("☁️ 클라우드와 연결됐어요");
-  return "synced";
+  syncStatusText(pushed ? "☁️ 기록을 합쳐 저장했어요" : "☁️ 클라우드와 연결됐어요");
+  return pushed ? "merged" : "synced";
+}
+
+/* 🛡️ 백업에서 되돌리기 — diary_backups의 최근 백업 목록을 보여주고, 고른 날짜의 내용을 지금 기록에 더한다 */
+const syncBackup = { list: [], picked: "", busy: false };
+
+function syncBackupSay(text, kind) {
+  const el = document.getElementById("syncBackupMsg");
+  if (!el) return;
+  el.textContent = text || "";
+  el.className = "sync-msg" + (kind ? " " + kind : "");
+}
+function syncBackupReset() {
+  syncBackup.list = [];
+  syncBackup.picked = "";
+  syncBackup.busy = false;
+  const listEl = document.getElementById("syncBackupList");
+  if (listEl) listEl.innerHTML = "";
+  const cf = document.getElementById("syncBackupConfirm");
+  if (cf) cf.style.display = "none";
+  syncBackupSay("", "");
+}
+function syncBackupDateKo(d) {
+  const s = String(d || "");
+  if (s.length < 10) return s;
+  return s.slice(0, 4) + "년 " + Number(s.slice(5, 7)) + "월 " + Number(s.slice(8, 10)) + "일";
+}
+function syncRenderBackups() {
+  const listEl = document.getElementById("syncBackupList");
+  if (!listEl) return;
+  if (!syncBackup.list.length) { listEl.innerHTML = ""; return; }
+  listEl.innerHTML = syncBackup.list.map(function (r) {
+    const d = String(r.backup_date || "");
+    const picked = syncBackup.picked === d;
+    const cnt = (r.payload && r.payload.data) ? Object.keys(r.payload.data).length : 0;
+    return '<button type="button" class="sync-backup-item' + (picked ? " picked" : "") + '" data-backup-date="' + escapeHtml(d) + '">' +
+      '<span>' + (picked ? "● " : "○ ") + escapeHtml(syncBackupDateKo(d)) + '</span>' +
+      '<small>' + cnt + '항목</small></button>';
+  }).join("");
+  const cf = document.getElementById("syncBackupConfirm");
+  const txt = document.getElementById("syncBackupConfirmText");
+  if (syncBackup.picked) {
+    if (cf) cf.style.display = "block";
+    if (txt) txt.textContent = syncBackupDateKo(syncBackup.picked) + " 백업을 지금 기록에 합칠까요? 아래 버튼을 한 번 더 눌러야 실행돼요.";
+  } else if (cf) {
+    cf.style.display = "none";
+  }
+}
+async function syncLoadBackups() {
+  if (!syncState.client || !syncState.user) return;
+  const btn = document.getElementById("syncBackupLoadBtn");
+  if (syncBackup.busy) return;
+  syncBackup.busy = true;
+  if (btn) { btn.disabled = true; btn.textContent = "불러오는 중…"; }
+  syncBackupSay("백업 목록을 불러오는 중…", "");
+  try {
+    const res = await syncState.client
+      .from("diary_backups")
+      .select("backup_date, payload")
+      .eq("user_id", syncState.user.id)
+      .order("backup_date", { ascending: false })
+      .limit(14);
+    if (res && res.error) throw new Error(res.error.message || res.error.details || "백업 목록을 불러오지 못했어요");
+    const rows = (res && res.data) ? res.data : [];
+    syncBackup.list = rows.filter(function (r) { return r && r.backup_date; });
+    syncBackup.picked = "";
+    syncRenderBackups();
+    syncBackupSay(syncBackup.list.length
+      ? "최근 백업 " + syncBackup.list.length + "개예요. 되돌릴 날짜를 눌러 주세요."
+      : "아직 쌓인 백업이 없어요. 저장할 때마다 하루 한 번 자동으로 쌓여요.", syncBackup.list.length ? "ok" : "");
+  } catch (e) {
+    syncBackupSay(syncErrKo(e && e.message), "err");
+  }
+  syncBackup.busy = false;
+  if (btn) { btn.disabled = false; btn.textContent = "새로 고침"; }
+}
+async function syncRestoreBackup() {
+  const d = syncBackup.picked;
+  if (!d || !syncState.client || !syncState.user) return;
+  const btn = document.getElementById("syncBackupConfirmBtn");
+  if (btn) btn.disabled = true;
+  syncBackupSay(syncBackupDateKo(d) + " 백업을 불러오는 중…", "");
+  try {
+    const res = await syncState.client
+      .from("diary_backups")
+      .select("payload")
+      .eq("user_id", syncState.user.id)
+      .eq("backup_date", d)
+      .maybeSingle();
+    if (res && res.error) throw new Error(res.error.message || res.error.details || "백업을 불러오지 못했어요");
+    const row = res ? res.data : null;
+    if (!row || !row.payload || !row.payload.data) throw new Error("그날 백업을 찾지 못했어요");
+    /* 되돌리기 직전 상태를 이 기기에 따로 남겨 둔다 */
+    try { syncWriteRaw("nb_pre_restore_v1", JSON.stringify(nbBuildPayload())); } catch (e) {}
+    const backupData = row.payload.data;
+    /* 🛡️ 지금 기록(로컬) 위에 백업을 더한다 — 빈 값이 기존 기록을 지우지 않는다 */
+    const mergedData = nbMergePayloadData(backupData);
+    const changed = nbApplyPayload({ v: 1, data: mergedData });
+    syncState.ready = true;
+    syncState.cloudSig = "";
+    await syncPush({ force: true });
+    syncBackupSay(changed > 0
+      ? "되돌렸어요. 잃었던 기록을 더했어요. 화면을 새로 고칩니다…"
+      : "이미 같은 내용이라 더할 게 없었어요. 화면을 새로 고칩니다…", "ok");
+    setTimeout(function () { location.reload(); }, 700);
+  } catch (e) {
+    syncBackupSay(syncErrKo(e && e.message), "err");
+    if (btn) btn.disabled = false;
+  }
 }
 
 function syncRenderAuth() {
@@ -5181,6 +5513,7 @@ function syncOpenModal() {
   }
   syncSay("", "");
   syncRenderAuth();
+  syncBackupReset();
   modal.classList.add("open");
 }
 function syncCloseModal() {
@@ -5298,6 +5631,9 @@ async function syncLogout() {
   if (!syncState.client) return;
   try { await syncState.client.auth.signOut(); } catch (e) {}
   syncState.user = null;
+  syncState.ready = false;
+  syncState.cloudSig = "";
+  syncBackupReset();
   try { localStorage.removeItem("nbsync_dirty"); } catch (e) {}
   syncRenderAuth();
   syncStatusText("로그아웃했어요");
@@ -5341,6 +5677,25 @@ function syncWireEvents() {
   });
   const outBtn = document.getElementById("syncLogoutBtn");
   if (outBtn) outBtn.addEventListener("click", syncLogout);
+  const bLoad = document.getElementById("syncBackupLoadBtn");
+  if (bLoad) bLoad.addEventListener("click", syncLoadBackups);
+  const bList = document.getElementById("syncBackupList");
+  if (bList) bList.addEventListener("click", function (e) {
+    const it = e.target && e.target.closest ? e.target.closest("[data-backup-date]") : null;
+    if (!it) return;
+    const d = it.getAttribute("data-backup-date") || "";
+    syncBackup.picked = (syncBackup.picked === d) ? "" : d;
+    syncRenderBackups();
+    syncBackupSay("", "");
+  });
+  const bConfirm = document.getElementById("syncBackupConfirmBtn");
+  if (bConfirm) bConfirm.addEventListener("click", syncRestoreBackup);
+  const bCancel = document.getElementById("syncBackupCancelBtn");
+  if (bCancel) bCancel.addEventListener("click", function () {
+    syncBackup.picked = "";
+    syncRenderBackups();
+    syncBackupSay("", "");
+  });
 
   document.addEventListener("visibilitychange", function () {
     if (document.visibilityState === "hidden" && syncState.timer) {
