@@ -34,49 +34,49 @@
     --border: #CCE0D2; --text: #1A281E; --muted: #5B7262;
     --accent: #3F6F52; --accent-soft: #DEECE2; --accent-text: #FFFFFF; --orange: #4D8664; --orange-soft: #E4EFE8;
   }
+  /* ── 엑셀 업무 모드: 실제 Excel 리본/시트의 연한 회색(Fluent Neutral) 톤 ── */
   [data-theme="excel"] {
-    --bg: #E6E6E6; --surface: #FFFFFF; --surface-2: #F3F3F3;
-    --border: #D0D0D0; --text: #1B1B1B; --muted: #5F6368;
-    --accent: #217346; --accent-soft: #E6F2EB; --accent-text: #FFFFFF; --orange: #217346; --orange-soft: #E6F2EB;
+    --bg: #F3F2F1; --surface: #FFFFFF; --surface-2: #F3F2F1;
+    --border: #D2D0CE; --text: #242424; --muted: #605E5C;
+    --accent: #484644; --accent-soft: #EDEBE9; --accent-text: #FFFFFF; --orange: #5A5856; --orange-soft: #F3F2F1;
     --radius: 0px;
   }
   [data-theme="excel"] .top-bar {
-    background: #217346; color: #FFFFFF; border-bottom: 1px solid #185C37;
+    background: #F3F2F1; color: #242424; border-bottom: 1px solid #D2D0CE;
   }
-  [data-theme="excel"] .brand-title { letter-spacing: 0.02em; font-weight: 800; }
-  [data-theme="excel"] .brand-title,
-  [data-theme="excel"] .brand-sub { color: #FFFFFF; }
+  [data-theme="excel"] .brand-title { letter-spacing: 0.02em; font-weight: 800; color: #242424; }
+  [data-theme="excel"] .brand-sub { color: #605E5C; }
   [data-theme="excel"] .top-bar .btn {
-    background: rgba(255,255,255,0.14); color: #FFFFFF; border-color: rgba(255,255,255,0.28);
+    background: #FFFFFF; color: #242424; border: 1px solid #C8C6C4;
   }
   [data-theme="excel"] .top-bar .btn.active {
-    background: #FFFFFF; color: #217346; border-color: #FFFFFF;
+    background: #E1DFDD; color: #111111; border-color: #8A8886; font-weight: 700;
   }
   .excel-fx-bar {
     display: none;
     align-items: center; gap: 0;
-    background: #F3F3F3; border-bottom: 1px solid #C8C8C8;
-    font-size: 11px; color: #333333; height: 26px;
+    background: #F3F2F1; border-bottom: 1px solid #D2D0CE;
+    font-size: 11px; color: #323130; height: 26px;
     font-family: "Consolas", "JetBrains Mono", "Malgun Gothic", monospace;
   }
   [data-theme="excel"] .excel-fx-bar { display: flex; }
   .excel-name-box {
     width: 54px; height: 100%; display: flex; align-items: center; justify-content: center;
-    background: #FFFFFF; border-right: 1px solid #C8C8C8;
-    font-weight: 700; color: #217346; flex-shrink: 0;
+    background: #FFFFFF; border-right: 1px solid #D2D0CE;
+    font-weight: 700; color: #323130; flex-shrink: 0;
   }
   .excel-name-box::before { content: "A1"; }
   .excel-fx-icon {
     padding: 0 8px; height: 100%; display: flex; align-items: center;
-    font-style: italic; font-weight: 700; color: #666666;
-    border-right: 1px solid #D4D4D4; background: #FAFAFA; flex-shrink: 0;
+    font-style: italic; font-weight: 700; color: #605E5C;
+    border-right: 1px solid #D2D0CE; background: #F3F2F1; flex-shrink: 0;
   }
   .excel-fx-icon::before { content: "fx"; }
   .excel-fx-text {
     flex: 1; min-width: 0; padding: 0 10px; height: 100%;
     display: flex; align-items: center; background: #FFFFFF;
     white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
-    color: #1A1A1A;
+    color: #242424;
   }
   .excel-fx-text::before { content: '=WORK_PLAN("MIND_DIARY", "오늘의 핵심 실행 & 기록")'; }
   [data-theme="excel"] .card,
@@ -90,63 +90,63 @@
     border-radius: 0 !important; box-shadow: none !important;
   }
   [data-theme="excel"] .card {
-    border: 1px solid #C6C6C6; padding: 12px;
+    border: 1px solid #C8C6C4; padding: 12px;
   }
   [data-theme="excel"] .mobile-tabs {
-    background: #ECECEC; border-bottom: 1px solid #C6C6C6; gap: 0; padding: 4px 6px 0;
+    background: #F3F2F1; border-bottom: 1px solid #D2D0CE; gap: 0; padding: 4px 6px 0;
   }
   [data-theme="excel"] .mobile-tabs .tab-btn {
-    border-radius: 0 !important; border: 1px solid #D0D0D0; border-bottom: none;
-    background: #E2E2E2; color: #444444; font-size: 11.5px; padding: 7px 6px;
+    border-radius: 0 !important; border: 1px solid #D2D0CE; border-bottom: none;
+    background: #EDEBE9; color: #484644; font-size: 11.5px; padding: 7px 6px;
     margin-right: -1px;
   }
   [data-theme="excel"] .mobile-tabs .tab-btn.active {
-    background: #FFFFFF; color: #217346; font-weight: 800;
-    border-top: 2px solid #217346; border-bottom: 1px solid #FFFFFF;
+    background: #FFFFFF; color: #242424; font-weight: 800;
+    border-top: 2px solid #605E5C; border-bottom: 1px solid #FFFFFF;
     position: relative; z-index: 2;
   }
   [data-theme="excel"] .hour-header {
-    background: #F2F2F2; border-top: 1px solid #BFBFBF; border-bottom: 1px solid #BFBFBF;
-    color: #333333;
+    background: #F3F2F1; border-top: 1px solid #D2D0CE; border-bottom: 1px solid #D2D0CE;
+    color: #323130;
   }
   [data-theme="excel"] .hour-row {
-    border-bottom: 1px solid #E0E0E0;
+    border-bottom: 1px solid #EDEBE9;
   }
   [data-theme="excel"] .hour-label {
-    background: #F7F7F7; color: #444444; font-weight: 600;
+    background: #F3F2F1; color: #484644; font-weight: 600;
     font-family: "Consolas", "JetBrains Mono", monospace; font-size: 11px;
   }
   [data-theme="excel"] .hour-row.now .hour-label {
-    background: #E6F2EB; color: #217346; font-weight: 800;
+    background: #EDEBE9; color: #242424; font-weight: 800;
   }
   [data-theme="excel"] .hour-input:focus,
   [data-theme="excel"] input[type="text"]:focus,
   [data-theme="excel"] textarea:focus,
   [data-theme="excel"] .rich-editable:focus {
     outline: none !important;
-    box-shadow: inset 0 0 0 1.5px #217346 !important;
-    background: #FAFFFC !important;
+    box-shadow: inset 0 0 0 1.5px #484644 !important;
+    background: #FAF9F8 !important;
   }
   [data-theme="excel"] .cal-grid {
-    gap: 0; border-top: 1px solid #D0D0D0; border-left: 1px solid #D0D0D0;
+    gap: 0; border-top: 1px solid #D2D0CE; border-left: 1px solid #D2D0CE;
   }
   [data-theme="excel"] .cal-dow {
-    background: #F2F2F2; border-right: 1px solid #D0D0D0; border-bottom: 1px solid #D0D0D0;
-    padding: 4px 0; color: #333333;
+    background: #F3F2F1; border-right: 1px solid #D2D0CE; border-bottom: 1px solid #D2D0CE;
+    padding: 4px 0; color: #323130;
   }
   [data-theme="excel"] .cal-cell {
     background: #FFFFFF; border: none;
-    border-right: 1px solid #D8D8D8; border-bottom: 1px solid #D8D8D8;
+    border-right: 1px solid #E1DFDD; border-bottom: 1px solid #E1DFDD;
   }
-  [data-theme="excel"] .cal-cell.empty { background: #F7F7F7; }
+  [data-theme="excel"] .cal-cell.empty { background: #F8F7F6; }
   [data-theme="excel"] .cal-cell.today {
-    background: #F3FAF6; box-shadow: inset 0 0 0 2px #217346 !important;
+    background: #F3F2F1; box-shadow: inset 0 0 0 2px #605E5C !important;
   }
   [data-theme="excel"] .cal-cell.selected {
-    background: #EBF5EF; box-shadow: inset 0 0 0 1.5px #185C37 !important;
+    background: #EDEBE9; box-shadow: inset 0 0 0 1.5px #484644 !important;
   }
   [data-theme="excel"] .todo-item {
-    background: #FFFFFF; border: 1px solid #E0E0E0; margin-bottom: -1px;
+    background: #FFFFFF; border: 1px solid #E1DFDD; margin-bottom: -1px;
   }
 
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
@@ -2263,6 +2263,7 @@ const THEME_CANVAS = {
   mocha: { bg: "#F6F5F2", card: "#FFFFFF", accent: "#2B2926", soft: "#EFECE6", text: "#1C1B19", muted: "#78756E", orange: "#C86D44" },
   pink:  { bg: "#FAF4F5", card: "#FFFFFF", accent: "#B85068", soft: "#FCE8EE", text: "#321F24", muted: "#84656E", orange: "#D25C76" },
   green: { bg: "#F3F7F4", card: "#FFFFFF", accent: "#3F6F52", soft: "#DEECE2", text: "#1A281E", muted: "#5B7262", orange: "#4D8664" },
+  excel: { bg: "#F3F2F1", card: "#FFFFFF", accent: "#484644", soft: "#EDEBE9", text: "#242424", muted: "#605E5C", orange: "#5A5856" },
   oracle: { bg: "#090B16", card: "#151934", accent: "#E8CA8E", soft: "#1C2140", text: "#F4F0E8", muted: "#A5A8C0", orange: "#E9B486" }
 };
 let curTheme = safeGet("nb_theme_v1", "green");
@@ -4086,7 +4087,7 @@ function renderMonthPeriodBar() {
   const btn = document.createElement("button");
   btn.type = "button";
   btn.className = "period-toggle-btn" + (isEditingPeriod ? " active" : "");
-  btn.textContent = isEditingPeriod ? "🩸 생리끝" : "🩸 생리시작";
+  btn.textContent = isEditingPeriod ? "생리끝" : "생리시작";
   btn.addEventListener("click", () => {
     if (periodData.activeStart) {
       periodData.activeStart = null;
@@ -4210,7 +4211,7 @@ function renderCalendarGrid() {
     cell.className = "cal-cell" + (ds === todayStr ? " today" : "") + (monthMemoOpen && ds === selectedDate ? " selected" : "") + (isOff ? " holiday" : "") + (isSat ? " sat" : "") + (pStat === "actual" ? " period-actual" : pStat === "predicted" ? " period-predicted" : "");
     const numEl = document.createElement("div");
     numEl.className = "cal-num";
-    const pMark = pStat === "actual" ? `<span class="cal-period-mark" title="생리일">🩸</span>` : pStat === "predicted" ? `<span class="cal-period-mark pred" title="생리 예정일">🩸</span>` : "";
+    const pMark = "";
     numEl.innerHTML = `<span>${d}</span>` + (hName ? `<span class="cal-holiday-name">${escapeHtml(hName)}</span>` : "") + pMark;
     const notesEl = document.createElement("div"); notesEl.className = "cal-notes";
     getDayMemos(ds).forEach(m => {
